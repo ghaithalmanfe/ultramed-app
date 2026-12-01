@@ -4773,6 +4773,9 @@
   function homeKpiMonths(data, opts){
     opts = opts || {};
     var reps = opts.reps || [], n = opts.months || 6, S = opts.settings || null, today = String(data.today || '');
+    // the series ends on the running month, or on opts.month — a month already over (the home screen's closed month,
+    // v131): its months then run to their last days, and the comparison is all of the month before it
+    var curM = today.slice(0, 7), last = /^\d{4}-(0[1-9]|1[0-2])$/.test(opts.month || '') && opts.month < curM ? opts.month : curM, closed = last !== curM;
     var rows = opts.rows || erpAttributedRows(data), visits = data.visits || [];
     var score = function(from, to){
       var v = [];
@@ -4785,12 +4788,12 @@
     };
     var months = [], known = opts.known || null, has = function(o, k){ return !!o && Object.prototype.hasOwnProperty.call(o, k); };
     for(var i = n - 1; i >= 0; i--){
-      var m = addMonthsStr(today.slice(0, 7) + '-01', -i).slice(0, 7), end = erpMonthEnd(m), to = end > today ? today : end;
-      months.push({ month: m, from: m + '-01', to: to, score: i > 0 && has(known, m) ? known[m] : score(m + '-01', to) });   // the running month (i = 0) is always worked out
+      var m = addMonthsStr(last + '-01', -i).slice(0, 7), end = erpMonthEnd(m), to = end > today ? today : end;
+      months.push({ month: m, from: m + '-01', to: to, score: i > 0 && has(known, m) ? known[m] : score(m + '-01', to) });   // the last month (i = 0) is always worked out
     }
-    var pm = addMonthsStr(today.slice(0, 7) + '-01', -1).slice(0, 7), pTo = xdDay(pm, xdDayOf(today));
+    var pm = addMonthsStr(last + '-01', -1).slice(0, 7), pTo = closed ? erpMonthEnd(pm) : xdDay(pm, xdDayOf(today));
     var ks = opts.knownSame, cur = months[months.length - 1].score, prev = ks && ks.to === pTo && has(ks, 'score') ? ks.score : score(pm + '-01', pTo);
-    return { months: months, current: cur, sameDays: { month: pm, to: pTo, score: prev }, delta: cur != null && prev != null ? cur - prev : null };
+    return { months: months, current: cur, sameDays: { month: pm, to: pTo, score: prev }, delta: cur != null && prev != null ? cur - prev : null, closed: closed };
   }
 
   function execDrill(data, opts){

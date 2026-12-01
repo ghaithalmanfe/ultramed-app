@@ -709,6 +709,13 @@ let _msFrame = null, _msHeld = false;
 const _msModels = new Map();                            // view key → its last model (a few views: going back to one whose data did not change draws it at once)
 let _msMemo = { sig: null, v: Object.create(null) };    // the cheap parts of one data state (each person's month, the team line, the week), reused until the data changes
 const _msOpen = Object.create(null);                   // phone: the folded cards opened in this session
+// The month the figures are of (v131, the owner's report of 1 Dec: on the 1st everything of the month just closed left the
+// screen and it only asked for the new month's file): the running month, or — chosen from the card shown while the running
+// month has no sales figure yet, or from the Month reports — the month just closed, drawn by the same code paths as a
+// closed month: execDashboard's closed month (its final figures: no per working day, no forecast), each person's month
+// figure as of its last day (monthAchievement, as Month by month and the month report), the month's own DSR target
+// (targetOf). Memory only; the day moving on to another month brings the running month back.
+let _msMon = null;
 
 // ---- words, names, numbers ----
 function msName(r){ return uiLang === 'ar' ? wdArNames(r) : String(r == null ? '' : r); }
@@ -733,18 +740,30 @@ function msChev(){ return '<svg class="svgi ms-chev" aria-hidden="true"><use hre
 function msInfo(id){ return `<button class="ms-i" onclick="event.stopPropagation(); msHow('${jsArg(id)}')" aria-label="How it is calculated">${I('info')}</button>`; }
 function msOf(x){ return x && typeof x === 'object' ? x : null; }   // a core field read defensively
 function msMonth(){ return todayStr().slice(0, 7); }
+function msPrevMonth(){ const m = msMonth(), y = +m.slice(0, 4), mo = +m.slice(5, 7); return mo === 1 ? (y - 1) + '-12' : y + '-' + String(mo - 1).padStart(2, '0'); }
+function msVMonth(v){ return v && v.closed ? v.month : msMonth(); }            // the month a view's figures are of
+function msMonthName(m){ return monthLabel(m); }                                 // "November 2026" in the screen's language (11-erp.js)
 
 // ---- the view: the team, or one person ----
 function msView(){
   if(!currentUser) return null;
   const me = currentUser.name;
-  if(_msFor !== me){ _msFor = me; _msPerson = null; }
-  if(currentUser.role !== 'supervisor') return { kind: 'person', rep: me, reps: [me], own: true };   // a rep: hers, whatever the UI sends
-  if(_msPerson && REPS.includes(_msPerson)) return { kind: 'person', rep: _msPerson, reps: [_msPerson], own: _msPerson === me };
+  if(_msFor !== me){ _msFor = me; _msPerson = null; _msMon = null; }
+  if(_msMon && _msMon !== msPrevMonth()) _msMon = null;                       // the day moved on to another month
+  const mon = _msMon ? { month: _msMon, closed: true } : { month: msMonth(), closed: false };
+  if(currentUser.role !== 'supervisor') return Object.assign({ kind: 'person', rep: me, reps: [me], own: true }, mon);   // a rep: hers, whatever the UI sends
+  if(_msPerson && REPS.includes(_msPerson)) return Object.assign({ kind: 'person', rep: _msPerson, reps: [_msPerson], own: _msPerson === me }, mon);
   _msPerson = null;
-  return { kind: 'team', rep: null, reps: REPS.slice(), own: false };
+  return Object.assign({ kind: 'team', rep: null, reps: REPS.slice(), own: false }, mon);
 }
-function msKey(v){ return v ? v.kind + '|' + (v.rep || '') + '|' + v.reps.join('|') : ''; }
+function msKey(v){ return v ? v.kind + '|' + (v.rep || '') + '|' + v.reps.join('|') + (v.closed ? '|' + v.month : '') : ''; }
+// The month the figures show: the month just closed (m), or the running month (null). Viewing writes nothing.
+function msShowMonth(m){
+  if(!currentUser) return;
+  _msMon = m && m === msPrevMonth() ? m : null;
+  if(activeView !== 'today') switchView('today'); else renderToday();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
 function msOpenPerson(r){
   if(!currentUser || currentUser.role !== 'supervisor') return;      // a rep's screen is hers only (ownRepOnly)
   const p = ownRepOnly(r || null);
@@ -776,7 +795,7 @@ function msSig(v){
     out.push(JSON.stringify((typeof BENCHMARKS !== 'undefined' && BENCHMARKS && BENCHMARKS.kpi) || {}));
     (clinics || []).forEach(c => { if(!c) return;
       if(team || !c.rep || inV(c.rep) || inV(c.prevRep)){ mine.add(c.id); out.push(JSON.stringify(c)); } else out.push(JSON.stringify(c, MS_SIG_SKIP)); });
-    const lo = (() => { const d0 = msMonth() + '-01', w0 = UMCore.getWeekDates(todayStr())[0]; return w0 < d0 ? w0 : d0; })();
+    const lo = (() => { const d0 = msVMonth(v) + '-01', w0 = UMCore.getWeekDates(todayStr())[0]; return w0 < d0 ? w0 : d0; })();
     Object.keys(dayPlans || {}).forEach(d => { if(d < lo) return; const p = dayPlans[d] || {};
       out.push(d + '=' + JSON.stringify(team ? p : v.reps.map(r => p[r] || null))); });
   }catch(e){ out.push('x' + Date.now()); }                       // cannot fingerprint: compute again
@@ -797,6 +816,7 @@ function msSig(v){
 // null = keep nothing. The key is a fingerprint (length + hash) of those lists as text; photos are not KPI inputs.
 let _msKpiPast = null;
 function msKpiPastKey(v, S){
+  if(v && v.closed) return null;                                             // kept for the running month's series only
   try{
     const today = todayStr(), m0 = today.slice(0, 7) + '-01';
     const lim = (Number(S && S.responseHours) || 24) * 3600000;
@@ -822,14 +842,16 @@ function msBuild(v, sig){
   let rows;
   try{ rows = UMCore.erpAttributedRows(data); }catch(e){ console.error('main screen: sales lines', e); rows = undefined; }
   const m = { key: msKey(v), view: v, D: null, K: null, W: null, S: null, brands: msBrandNames() };
-  try{ m.D = UMCore.execDashboard(data, { rep: v.kind === 'person' ? v.rep : 'all', reps: v.reps, rows }); }
+  const closed = !!v.closed, mEnd = closed ? monthEndOf(v.month) : null;   // the month just closed: its final figures (v131)
+  try{ m.D = UMCore.execDashboard(data, { rep: v.kind === 'person' ? v.rep : 'all', reps: v.reps, rows, month: closed ? v.month : undefined }); }
   catch(e){ console.error('main screen: execDashboard', e); m.failed = true; }
   // the advisor's coach point: the Report's sales coach over the month so far, for the view's people — the first
   // point to act on or watch that is not the target (the target card says it) nor the follow-ups (the advisor lists
   // them), and only one whose words the Arabic screen has too
-  try{
+  if(closed) m.coach = null;                                                 // the coach is for the month still running
+  else try{
     // one pass of the month's lines for both: blendedTargets worked each person's out again (bestMonthRevenue), v126
-    const mtd = (sig && msMtd(sig)) || UMCore.erpMtd(data);
+    const mtd = (sig && msMtd(sig, v)) || UMCore.erpMtd(data);
     const ins = UMCore.coachInsights({ erpMtd: mtd, from: msMonth() + '-01', to: todayStr(), today: todayStr(),
       repFilter: v.kind === 'person' ? v.rep : 'all', visits, clinics, targets: blendedTargets(mtd), dayPlans });
     const hasAr = t => !window.UMI18N || !!UMI18N.tr(t);
@@ -841,17 +863,20 @@ function msBuild(v, sig){
   try{
     const S2 = typeof kpiSettings === 'function' ? kpiSettings() : null, pk = msKpiPastKey(v, S2);
     const hit = pk != null && _msKpiPast && _msKpiPast.key === pk ? _msKpiPast : null;
-    const K = UMCore.homeKpiMonths(Object.assign({}, data, { today: todayStr() }), { reps: v.reps, months: 6, settings: S2, rows, known: hit ? hit.months : null, knownSame: hit ? hit.same : null });
+    const K = UMCore.homeKpiMonths(Object.assign({}, data, { today: todayStr() }), { reps: v.reps, months: 6, settings: S2, rows, known: hit ? hit.months : null, knownSame: hit ? hit.same : null, month: closed ? v.month : undefined });
     m.H = { kpi: K, kpiKept: !!hit };
-    if(pk != null){ const past = {}; K.months.slice(0, -1).forEach(x => { past[x.month] = x.score; }); _msKpiPast = { key: pk, months: past, same: { to: K.sameDays.to, score: K.sameDays.score } }; }
-    else _msKpiPast = null;
-  }catch(e){ console.error('main screen: KPI months', e); m.H = {}; _msKpiPast = null; }
+    if(!closed){                                                             // (the closed month's series keeps nothing)
+      if(pk != null){ const past = {}; K.months.slice(0, -1).forEach(x => { past[x.month] = x.score; }); _msKpiPast = { key: pk, months: past, same: { to: K.sameDays.to, score: K.sameDays.score } }; }
+      else _msKpiPast = null;
+    }
+  }catch(e){ console.error('main screen: KPI months', e); m.H = {}; if(!closed) _msKpiPast = null; }
   if(v.kind === 'person' && typeof kpiSettings === 'function' && typeof kpiRange === 'function'){
     const S = kpiSettings(), base = Object.assign({}, data, { today: todayStr() });
+    // the month just closed: its whole month — More → KPI scorecard → Last month (kpiRange('last')), the very call
     const card = p => { const r = kpiRange(p); return UMCore.kpiScorecard(base, { rep: v.rep, from: r.from, to: r.to, settings: S, rows }); };
     m.S = S;
-    try{ m.K = card('month'); }catch(e){ console.error('main screen: KPI', e); }
-    try{ m.W = card('week'); }catch(e){ console.error('main screen: KPI week', e); }
+    try{ m.K = card(closed ? 'last' : 'month'); }catch(e){ console.error('main screen: KPI', e); }
+    if(!closed) try{ m.W = card('week'); }catch(e){ console.error('main screen: KPI week', e); }
   }
   return m;
 }
@@ -885,10 +910,12 @@ function msDigest(sig){ return msMemo(sig, 'dd', () => { const d = digestData();
 function msShareOf(d){ return typeof UMCore.erpShareKept === 'function' ? UMCore.erpShareKept(d) : UMCore.erpShare(d); }
 // The month's lines of everyone, once per data state: each person's month figure reads it (monthAchievement with
 // its map is bestMonthRevenue's very figure — one pass instead of one per person).
-function msMtd(sig){ return msMemo(sig, 'mtd', () => { try{ return UMCore.erpMtd(msDigest(sig)); }catch(e){ console.error('main screen: month lines', e); return null; } }); }
-function msPeople(v, sig){ const mtd = msMtd(sig); return v.reps.map(r => msMemo(sig, 'pm\u0001' + r, () => msPersonMonth(r, mtd))); }
+// (a view of the month just closed: that month's lines to its last day — the data as of that day, as Month by month reads it)
+function msMtd(sig, v){ const closed = !!(v && v.closed); return msMemo(sig, closed ? 'mtd\u0001' + v.month : 'mtd', () => { try{ return UMCore.erpMtd(closed ? msDataAsOf(sig, v.month) : msDigest(sig)); }catch(e){ console.error('main screen: month lines', e); return null; } }); }
+function msDataAsOf(sig, month){ return msMemo(sig, 'dd\u0001' + month, () => Object.assign({}, msDigest(sig), { today: monthEndOf(month) })); }
+function msPeople(v, sig){ const mtd = msMtd(sig, v); return v.reps.map(r => msMemo(sig, 'pm\u0001' + msVMonth(v) + '\u0001' + r, () => msPersonMonth(r, mtd, v.closed ? v.month : null, sig))); }
 // The week so far of the view's people (UMCore.execWeek: the month card's rules), once per data state.
-function msWeek(v, sig){ return msMemo(sig, 'wk', () => { try{ return UMCore.execWeek(msDigest(sig), { rep: v.kind === 'person' ? v.rep : 'all', reps: v.reps, mtd: msMtd(sig) || undefined }); }catch(e){ console.error('main screen: the week', e); return null; } }); }
+function msWeek(v, sig){ if(v.closed) return null; return msMemo(sig, 'wk', () => { try{ return UMCore.execWeek(msDigest(sig), { rep: v.kind === 'person' ? v.rep : 'all', reps: v.reps, mtd: msMtd(sig) || undefined }); }catch(e){ console.error('main screen: the week', e); return null; } }); }
 // The team line: teamTargetNow's own sum (teamTargetTotal) over the same month figures, when the view is the team.
 function msTeamTotal(v, P, sig){
   return msMemo(sig, 'tt', () => v.kind === 'team' && v.reps.length === REPS.length && v.reps.every((r, i) => r === REPS[i])
@@ -971,6 +998,23 @@ function msPace(ach, goal, done, total){
 }
 const MS_PILL = { reached: ['good', 'Target reached'], ahead: ['good', 'Ahead of pace'], on: ['good', 'On pace'], behind: ['warn', 'Behind pace'] };
 const MS_STATE = { reached: 'Target reached', ahead: 'Ahead of pace', on: 'On pace', behind: 'Behind pace' };   // the target card's rows: the pill's words, one word per state on the screen
+// A month that is over (v131): the one pace rule's state at the day its figure runs to (UMCore.paceOf — the month report
+// colours it so, paceFor) said in a closed month's words, never "on pace": the target reached, or not; a month whose
+// sales files stop before its last working day is not final (its missing days may hold sales). Tone: reached → good,
+// behind (under 90 % of the share to that day) → warn, else neutral (the month report's ink).
+const MS_CLOSED = { reached: 'Target reached', missed: 'Target not reached', partial: 'Not final: the sales files stop before the end of the month' };
+// people: the ones the figure counts (a target and a sales figure), each with her own cut-off (bm.asOf). The pace rule's
+// day is the latest of them (execDashboard's rule for the running month); final = every one of them reaches the month's
+// last working day.
+function msClosedOf(ach, goal, people, month){
+  const cuts = (people || []).map(p => p.bm && p.bm.asOf).filter(Boolean).sort();
+  if(ach == null || !(goal > 0) || !cuts.length) return null;
+  const wd = UMCore.monthWorkdays(month, cuts[cuts.length - 1]), st = msPace(ach, goal, wd.done, wd.total);
+  if(!st) return null;
+  if(st === 'reached') return { word: 'reached', tone: 'good' };
+  const final = people.every(p => UMCore.monthWorkdays(month, p.bm.asOf).left === 0);
+  return { word: final ? 'missed' : 'partial', tone: st === 'behind' ? 'warn' : 'none' };
+}
 function msExpected(wd){ return wd && wd.total > 0 && wd.done > 0 ? Math.round(wd.done / wd.total * 100) : null; }
 function msBar(pct, exp, thin){
   const w = pct == null ? 0 : Math.max(0, Math.min(100, pct));
@@ -978,14 +1022,24 @@ function msBar(pct, exp, thin){
 }
 // A person's month as the Today card always showed it (bestMonthRevenue — given the month's lines of everyone,
 // `mtd`, it is the same call on the same data), with the working days to the day her figure runs to.
-function msPersonMonth(r, mtd){
+// closed (a month just over, v131): her figure as of that month's last day and that month's own DSR target (targetOf) —
+// Month by month's and the month report's figures, the ones execDashboard gives for that month.
+function msPersonMonth(r, mtd, closed, sig){
+  if(closed){
+    const d = sig ? msDataAsOf(sig, closed) : Object.assign({}, digestData(), { today: monthEndOf(closed) });
+    const bm = UMCore.monthAchievement(r, d, mtd || undefined), t = UMCore.targetOf({ targets, today: todayStr() }, r, closed) || {};   // execDashboard's execTargetOf for that month
+    const measured = bm.basis === 'erp' && !!bm.asOf;
+    const wd = UMCore.monthWorkdays(closed, measured ? bm.asOf : null);
+    return { rep: r, bm, t, measured, wd, goal: t.revenue > 0 ? t.revenue : null, pct: t.revenue > 0 ? Math.round(bm.amount / t.revenue * 100) : null, closed };
+  }
   const bm = mtd ? UMCore.monthAchievement(r, digestData(), mtd) : bestMonthRevenue(r), t = targets[r] || {};
   const measured = bm.basis === 'erp' && !!bm.asOf;
   const wd = UMCore.monthWorkdays(msMonth(), measured ? bm.asOf : null);
   return { rep: r, bm, t, measured, wd, goal: t.revenue > 0 ? t.revenue : null, pct: t.revenue > 0 ? Math.round(bm.amount / t.revenue * 100) : null };
 }
 // field visits of the month (no calls, no phone orders); a joint visit counts for both people — the card's "Visits n/m"
-function msFieldVisits(r){ const m0 = msMonth() + '-01', t = todayStr(); return visits.filter(v => isFieldVisit(v) && (v.rep === r || v.withRep === r) && v.date >= m0 && v.date <= t).length; }
+// (month: the month just closed, all of it)
+function msFieldVisits(r, month){ const mm = month || msMonth(), m0 = mm + '-01', t = month ? monthEndOf(month) : todayStr(); return visits.filter(v => isFieldVisit(v) && (v.rep === r || v.withRep === r) && v.date >= m0 && v.date <= t).length; }
 
 // ---- drawing ----
 // The parts that follow the figures (heading, cards, rows); the lists below
@@ -1000,6 +1054,8 @@ function msPaint(v, m, sig){
   const P = msPeople(v, sig), tt = v.kind === 'team' ? msTeamTotal(v, P, sig) : null;   // a person's screen has no team total
   msHead(v, m, P);
   const set = (id, html) => { const el = document.getElementById(id); if(el) el.innerHTML = html; };
+  const prev = document.getElementById('msPrev');
+  if(prev){ const h = msPrevHTML(v, P, sig); prev.innerHTML = h; prev.style.display = h ? '' : 'none'; }
   set('msSales', v.kind === 'team' ? msHeroHTML(v, m, P, tt) : '');
   renderTargetCard(v, m, P, sig);
   set('msKpis', msKpisHTML(v, m, sig));
@@ -1026,23 +1082,57 @@ function msHead(v, m, P){
   // the picture's greeting: "Good morning, Ghaith" and the waving hand (an image, the same on every phone and PC)
   set('msHello', `<span>${g ? esc(g.textContent) : ''}</span><img class="ms-wave" src="img/hand.webp" alt="👋" width="56" height="56">`);
   const own = v.kind === 'person' && v.own;
-  set('msSubtitle', msT(v.kind === 'team' ? "Here's your performance overview for this month" : own ? "Here's your performance overview for this month" : "Here's this person's performance overview for this month"));
-  // the period the screen shows: this month (its figures are the month's); earlier months open in the month reports
-  const mName = (() => { try{ return new Date(todayStr() + 'T00:00:00').toLocaleDateString(uiLocale(), { month: 'long', year: 'numeric' }); }catch(e){ return msMonth(); } })();
-  set('msPeriod', `<button class="ms-period" onclick="openMonthReports()" aria-label="${esc(trOf('Months') || 'Months')}: ${esc(mName)}" title="${esc(mName)}">${I('cal2')}<span>${msT('This Month')}</span><svg class="svgi ms-pchev" aria-hidden="true"><use href="#i-chevd"/></svg></button>`);
-  // the supervisor on a person's screen (opened from her leaderboard row): whose it is, and the way back to the team
+  set('msSubtitle', v.closed ? `<span data-notr>${esc(msMonthName(v.month))}</span> · ${msT('The month is over — these are its final figures')}`
+    : msT(v.kind === 'team' ? "Here's your performance overview for this month" : own ? "Here's your performance overview for this month" : "Here's this person's performance overview for this month"));
+  // the period the screen shows: this month (its figures are the month's), or the month just closed (v131); every month opens in the month reports
+  const mName = (() => { try{ return v.closed ? msMonthName(v.month) : new Date(todayStr() + 'T00:00:00').toLocaleDateString(uiLocale(), { month: 'long', year: 'numeric' }); }catch(e){ return msVMonth(v); } })();
+  set('msPeriod', `<button class="ms-period" onclick="openMonthReports()" aria-label="${esc(trOf('Months') || 'Months')}: ${esc(mName)}" title="${esc(mName)}">${I('cal2')}<span>${v.closed ? `<span data-notr>${esc(mName)}</span>` : msT('This Month')}</span><svg class="svgi ms-pchev" aria-hidden="true"><use href="#i-chevd"/></svg></button>`);
+  // the supervisor on a person's screen (opened from her leaderboard row): whose it is, and the way back to the team;
+  // the month just closed on screen (v131): which month, and the way back to this month — on a phone too
   const whose = document.getElementById('msWhose');
   if(whose){
     const other = v.kind === 'person' && !v.own;
-    whose.style.display = other ? '' : 'none';
-    whose.innerHTML = other ? `<span class="ms-vchip"><span>${msT('Viewing:')} <b>${msWho(v.rep)}</b></span><button class="ms-back" onclick="msOpenPerson(null)">${msT('Back to the team')}</button></span>` : '';
+    whose.style.display = other || v.closed ? '' : 'none';
+    whose.innerHTML = (v.closed ? `<span class="ms-vchip ms-vmon" data-ms="viewing-month" data-value="${esc(v.month)}"><span>${msT('Viewing:')} <b data-notr>${esc(msMonthName(v.month))}</b> <span>${msT('(closed month)')}</span></span><button class="ms-back" onclick="msShowMonth(null)">${msT('Back to this month')}</button></span>` : '')
+      + (other ? `<span class="ms-vchip"><span>${msT('Viewing:')} <b>${msWho(v.rep)}</b></span><button class="ms-back" onclick="msOpenPerson(null)">${msT('Back to the team')}</button></span>` : '');
   }
+}
+// ---- the month just closed, while the running month has no sales figure yet (v131, the owner's report of 1 Dec) ----
+// On the first days of a month the running month's cards stay empty until its first sales file, and the month that has
+// just closed had gone from the screen. This card keeps it there: its final figure against its own target — each person's
+// month figure as of the month's last day (monthAchievement) and the month's own DSR target (targetOf): the figures its
+// own screen, Month by month and the month report show —, the verdict in a closed month's words, each person (the team),
+// and the way to its whole screen and to its report. Only in the running month's view, only while none of the view's
+// people has a sales figure of the running month, and only when the month just closed has one.
+function msPrevHTML(v, P, sig){
+  if(!v || v.closed || !P || P.some(p => p.measured)) return '';
+  const pm = msPrevMonth(), vp = Object.assign({}, v, { month: pm, closed: true });
+  let Q;
+  try{ Q = msPeople(vp, sig); }catch(e){ console.error('main screen: the month just closed', e); return ''; }
+  const meas = Q.filter(p => p.measured);
+  if(!meas.length) return '';
+  const r2 = n => Math.round(n * 100) / 100;
+  const pair = meas.filter(p => p.goal), ach = r2(pair.reduce((a, p) => a + p.bm.amount, 0)), goal = r2(pair.reduce((a, p) => a + p.goal, 0));
+  const all = r2(meas.reduce((a, p) => a + p.bm.amount, 0)), pct = goal > 0 ? Math.round(ach / goal * 100) : null;
+  const cs = goal > 0 ? msClosedOf(ach, goal, pair, pm) : null, team = v.kind === 'team', own = v.kind === 'person' && v.own;
+  const name = msMonthName(pm), cuts = meas.map(p => p.bm.asOf).sort(), to = cuts[cuts.length - 1];
+  const head = pct != null
+    ? `<div class="ms-pvf"><b data-ms="prev-pct" data-value="${pct}">${msPct(pct)}</b> <span>${msT(team ? 'of the team target' : own ? 'of your target' : 'of the target')}</span> · <span data-ms="prev-sales" data-value="${ach}">${msKd(ach)}</span> <span>${msT('of')}</span> <span data-ms="prev-goal" data-value="${goal}">${msKd(goal)}</span></div>`
+    : `<div class="ms-pvf"><span data-ms="prev-sales" data-value="${all}">${msKd(all)}</span> <span>${msT('invoiced')}</span> · <span>${msT('No sales target on file for this month')}</span></div>`;
+  const pill = cs ? `<span class="ms-pill ${cs.tone}" data-ms="prev-state" data-value="${cs.word}">${msT(MS_CLOSED[cs.word])}</span>` : '';
+  const people = team ? `<div class="ms-pvp">${Q.map(p => `<span class="ms-pvr" data-person="${esc(p.rep)}"><span>${msWho(p.rep)}</span> <b>${p.measured && p.goal ? msPct(p.pct) : p.measured ? msKd(p.bm.amount) : '—'}</b></span>`).join('')}</div>` : '';
+  return `<div class="ms-card ms-prev" data-ms="prev-month" data-value="${esc(pm)}">
+    <div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-green">${I('cal2')}</span><span><span data-notr>${esc(name)}</span> · <span>${msT('The month is over')}</span></span></span></div>
+    <div class="ms-pvb">${head}${pill}${people}
+      <div class="ms-fine">${msT('This month has no sales figure yet — its cards fill in with the first sales file.')}${to ? ` ${msT('Sales files of the month just closed to')} ${msDate(to)}.` : ''}</div></div>
+    <div class="ms-pva"><button class="btn" onclick="msShowMonth('${jsArg(pm)}')">${msT('Show it on this screen')}</button><button class="btn secondary" onclick="renderMonthClose('${jsArg(pm)}')">${msT('Detailed report')}</button></div>
+  </div>`;
 }
 // The source of the month's figures in words (the target card's ⓘ): the ERP files to the day they reach (the people's
 // files may stop on different days: then the earliest and the latest, said as such), the DSR targets, the working days.
 function msSourceLine(v, P){
   const meas = P.filter(p => p.measured), cuts = meas.map(p => p.bm.asOf).sort(), asOf = cuts[cuts.length - 1] || null, first = cuts[0] || null;
-  const wd = UMCore.monthWorkdays(msMonth(), asOf);
+  const wd = UMCore.monthWorkdays(msVMonth(v), asOf);
   const own = v.kind === 'person' && v.own;
   return [
     asOf ? `${msT(own ? 'Your invoiced sales from the ERP files to' : 'Invoiced sales from the ERP files to')} <b>${msDay(first !== asOf ? first : asOf)}</b>${first !== asOf ? ` – <b>${msDay(asOf)}</b> (${msT('each person to the day her file reaches')})` : ''}`
@@ -1100,7 +1190,8 @@ function msHeroHTML(v, m, P, tt){
   else if(!D) notes.unshift(m && m.failed ? `<span>${msT("The month's figures could not be worked out on this device.")}</span>` : `<span>${msT('Calculating the month…')}</span>`);
   if(!(goal > 0) && amount != null) notes.push(`<span data-ms="no-goal">${msT(noGoal)}</span>`);
   const A = D ? (msOf(D.achievement) || {}) : {}, Pd = D ? (msOf(D.perDay) || {}) : {}, wd = msOf(Pd.workdays) || {};
-  const exp = msExpected(wd), pace = D && A.pct != null ? msPace(A.achieved, A.target, wd.done, wd.total) : null;
+  const closed = !!v.closed, cs = closed && D && A.pct != null ? msClosedOf(A.achieved, A.target, pair, v.month) : null;   // a month that is over: its verdict
+  const exp = closed ? null : msExpected(wd), pace = !closed && D && A.pct != null ? msPace(A.achieved, A.target, wd.done, wd.total) : null;
   const pct = A.pct != null ? A.pct : null, pct1 = A.pct1 != null ? A.pct1 : pct;
   // the ring: achieved ÷ target (execDashboard's figure, one decimal), drawn up to 100 % (beyond, full; the figure says how far)
   const R = 86.5, C = 2 * Math.PI * R, f = pct == null ? 0 : Math.max(0, Math.min(100, pct1)) / 100;
@@ -1112,11 +1203,12 @@ function msHeroHTML(v, m, P, tt){
   const left = wd.left != null ? wd.left : null;
   const remaining = D && D.remaining != null ? D.remaining : null, perDay = D && Pd.amount != null ? Pd.amount : null;
   // the days line: the working days (Sun–Thu) left after the day the files reach — what "Daily Required" divides by
-  const daysTx = left != null && D ? msT(msCount(left, 'Work Day Left', 'Work Days Left')) : null;
-  const perNone = D && A.pct != null && perDay == null ? (remaining === 0 ? 'Target reached' : remaining > 0 && left === 0 ? 'no working day left' : null) : null;
+  // (a month that is over: said so — nothing is left to divide by, v131)
+  const daysTx = closed && D ? msT('The month is over') : left != null && D ? msT(msCount(left, 'Work Day Left', 'Work Days Left')) : null;
+  const perNone = closed && D ? (remaining === 0 ? 'Target reached' : null) : D && A.pct != null && perDay == null ? (remaining === 0 ? 'Target reached' : remaining > 0 && left === 0 ? 'no working day left' : null) : null;
   const m1 = `<div class="ms-hcol m1">
       <span class="ms-hl htgt">${msT(team && pair.length && unmeas.length ? 'Target of the people with a sales figure' : 'Monthly Target')}</span>${goal > 0 ? `<span class="ms-hv htgt" data-ms="of-target" data-value="${goal}">${msKwd(goal)}</span>` : `<span class="ms-hv htgt none" data-ms="of-target" data-value="">—</span>`}
-      <span class="ms-hl hach">${msLab('Achieved', 'المحقق منذ بداية الشهر')}</span>${amount != null ? `<span class="ms-hv hach" data-ms="sales" data-value="${amount}">${msKwd(amount)}</span>` : `<span class="ms-hv hach none" data-ms="sales" data-value="">—</span>`}
+      <span class="ms-hl hach">${closed ? msLab('Achieved', 'المحقق في الشهر') : msLab('Achieved', 'المحقق منذ بداية الشهر')}</span>${amount != null ? `<span class="ms-hv hach" data-ms="sales" data-value="${amount}">${msKwd(amount)}</span>` : `<span class="ms-hv hach none" data-ms="sales" data-value="">—</span>`}
       <div class="ms-hbar" role="img" aria-label="${esc(pct == null ? '—' : pct1 + '%')}"><i style="width:${pct == null ? 0 : Math.max(0, Math.min(100, pct1))}%;"></i></div>
       <div class="ms-hrem">${val('', remaining)}<span class="ms-hl">${msT('Remaining')}</span></div>
     </div>`;
@@ -1127,7 +1219,8 @@ function msHeroHTML(v, m, P, tt){
     </div>`;
   const foot = `<div class="ms-hfoot"><span class="ms-hd">${msCalY()}<span>${daysTx || '—'}</span></span><span class="ms-hd">${I('clock')}<span>${perDay != null ? `${msWhole(perDay)} ${msT('KWD / Day')}` : '—'}</span></span></div>`;
   // the pace in words, for a screen reader (the pace card below the picture shows it): one word per state (MS_PILL)
-  const paceTx = pace ? `<span class="sr">${exp != null ? `<span>${msT('expected by')} ${msDate(wd.asOf)}: ${msPct(exp)}</span> ` : ''}<span class="ms-pill ${MS_PILL[pace][0]}" data-ms="pace" data-value="${pace}">${msT(MS_PILL[pace][1])}</span></span>` : '';
+  const paceTx = cs ? `<span class="sr"><span class="ms-pill ${cs.tone}" data-ms="pace" data-value="${cs.word}">${msT(MS_CLOSED[cs.word])}</span></span>`
+    : pace ? `<span class="sr">${exp != null ? `<span>${msT('expected by')} ${msDate(wd.asOf)}: ${msPct(exp)}</span> ` : ''}<span class="ms-pill ${MS_PILL[pace][0]}" data-ms="pace" data-value="${pace}">${msT(MS_PILL[pace][1])}</span></span>` : '';
   return `${msInfo('sales')}<div class="ms-hin">${msHeroDeco()}<div class="ms-hringw">${ring}</div><i class="ms-hsep" aria-hidden="true"></i>${m1}<i class="ms-hsep" aria-hidden="true"></i>${m2}</div>${foot}${paceTx}`
     + (notes.length ? `<div class="ms-hnote${amount == null && P.every(p => p.bm.basis === 'none') ? ' warn' : ''}">${notes.join('<br>')}</div>` : '');
 }
@@ -1171,35 +1264,36 @@ function renderTargetCard(v, m, P, sig){
   sig = sig || msSig(v);                                   // called on its own (after a change): the data as it is now
   m = m || msModelFor(v, sig);
   P = P || msPeople(v, sig);
+  const closed = v.closed ? v.month : null;                // the month just closed (v131): its own target, its visits; the running month's notes stay off
   if(v.kind === 'person'){
-    const p = P[0], t = p.t, vN = t.visits > 0 ? msFieldVisits(p.rep) : 0;
+    const p = P[0], t = p.t, vN = t.visits > 0 ? msFieldVisits(p.rep, closed) : 0;
     // her target card (the hero); the invoices on another rep's clinic follow it, in a card of their own below the picture
-    const cx = msMemo(sig, 'cx\u0001' + p.rep, () => crossInvoiceNote(p.rep, msDigest(sig)));
-    const stale = staleTargetNote(p.rep);
+    const cx = closed ? '' : msMemo(sig, 'cx\u0001' + p.rep, () => crossInvoiceNote(p.rep, msDigest(sig)));
+    const stale = closed ? '' : staleTargetNote(p.rep);
     el.innerHTML = `<div class="ms-card ms-sales ms-hero">${msHeroHTML(v, m, P)}
       ${t.visits > 0 || stale ? `<div class="ms-hstrip">${t.visits > 0 ? `<span style="white-space:nowrap;">Visits ${vN}/${t.visits} (${Math.round(vN / t.visits * 100)}%)</span>` : ''}${stale}</div>` : ''}
       <div class="ms-fine ms-src2">Achieved: ${esc(p.bm.src)} · target: DSR</div></div>${cx ? `<div class="ms-card ms-cxcard">${cx}</div>` : ''}`;
     return;
   }
-  const monthName = new Date(todayStr() + 'T00:00:00').toLocaleDateString(uiLocale(), { month: 'long' });
+  const monthName = new Date(msVMonth(v) + '-01T00:00:00').toLocaleDateString(uiLocale(), { month: 'long' });
   const D = m && msOf(m.D), by = D && Array.isArray(D.byPerson) ? D.byPerson : [];
   const srcs = P.filter(p => p.goal || p.t.visits > 0).map(p => p.bm.src), oneSrc = srcs.length > 1 && srcs.every(s => s === srcs[0]);
-  const stale = P.map(p => staleTargetNote(p.rep)), oneStale = stale.length > 1 && stale.every(s => s && s === stale[0]);
+  const stale = P.map(p => closed ? '' : staleTargetNote(p.rep)), oneStale = stale.length > 1 && stale.every(s => s && s === stale[0]);
   // ranked by achievement (people with a sales target and a figure, highest first; the crown for the first), then those
   // with a target and no figure yet, a visits target only, none — each row's words as before
   const tier = p => p.goal ? (p.measured ? 0 : 1) : p.t.visits > 0 ? 2 : 3;
   const order = P.map((p, i) => ({ p, i })).sort((a, b) => tier(a.p) - tier(b.p) || (tier(a.p) === 0 ? b.p.pct - a.p.pct : 0) || a.i - b.i);
   let rank = 0;
   const rows = order.map(({ p, i }) => {
-    const r = p.rep, t = p.t, extra = msPersonExtra(by.find(x => x && x.rep === r)), vN = msFieldVisits(r);
+    const r = p.rep, t = p.t, extra = msPersonExtra(by.find(x => x && x.rep === r), closed), vN = msFieldVisits(r, closed);
     const rk = tier(p) === 0 ? ++rank : null;
     const rkHTML = `<span class="rk${rk === 1 ? ' first' : rk && rk % 2 === 1 ? ' ring' : ''}" data-notr aria-hidden="true">${rk === 1 ? I('crown') : rk || ''}</span>`;
     const head = (pctTx, bar, amt) => `<div class="ms-person ms-lb open" data-person="${esc(r)}" role="button" tabindex="0" onclick="msOpenPerson(this.dataset.person)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();msOpenPerson(this.dataset.person);}">${rkHTML}<span class="av" data-notr aria-hidden="true">${esc(msInitials(msName(r)))}</span><div class="n" aria-hidden="true">${msWho(r)}</div>${bar}<div class="p${pctTx == null ? ' none' : ''}" aria-hidden="true">${pctTx == null ? '—' : msN(pctTx + '%')}</div><div class="a" aria-hidden="true">${amt}</div><div class="v" aria-hidden="true" title="${esc(trOf('field visits this month') || 'field visits this month')}">${msN(vN)}</div>`;
     const lbBar = pct => `<div class="bar" aria-hidden="true"><i style="width:${pct == null ? 0 : Math.max(0, Math.min(100, pct))}%;"></i></div>`;
     const tail = `${extra}${oneSrc ? '' : `<div class="ms-fine">Achieved: ${esc(p.bm.src)} · target: DSR</div>`}${oneStale ? '' : stale[i] ? `<div class="ms-fine">${stale[i]}</div>` : ''}`;
     if(p.goal){
-      const st = p.measured ? msPace(p.bm.amount, p.goal, p.wd.done, p.wd.total) : null;
-      return head(p.pct, lbBar(p.pct), p.measured ? msKwd(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> <span data-notr>${p.pct}%</span> ${msKd(p.bm.amount)} <span>of</span> ${msKd(p.goal)} · <span>${st ? MS_STATE[st] : 'no figure yet'}</span>${t.visits > 0 ? ` · <span style="white-space:nowrap;">Visits ${vN}/${t.visits} (${Math.round(vN / t.visits * 100)}%)</span>` : ''}</div>${tail}</div></div>`;
+      const st = p.measured && !closed ? msPace(p.bm.amount, p.goal, p.wd.done, p.wd.total) : null, cs = p.measured && closed ? msClosedOf(p.bm.amount, p.goal, [p], closed) : null;
+      return head(p.pct, lbBar(p.pct), p.measured ? msKwd(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> <span data-notr>${p.pct}%</span> ${msKd(p.bm.amount)} <span>of</span> ${msKd(p.goal)} · <span>${cs ? MS_CLOSED[cs.word] : st ? MS_STATE[st] : closed ? 'no sales figure' : 'no figure yet'}</span>${t.visits > 0 ? ` · <span style="white-space:nowrap;">Visits ${vN}/${t.visits} (${Math.round(vN / t.visits * 100)}%)</span>` : ''}</div>${tail}</div></div>`;
     }
     if(t.visits > 0){                                   // a visits-only target still deserves its row — and its sales, which the team figure counts
       const vp = Math.round(vN / t.visits * 100);
@@ -1210,15 +1304,15 @@ function renderTargetCard(v, m, P, sig){
   const tt = msTeamTotal(v, P, sig), withGoal = P.filter(p => p.goal);
   let teamRow = '';
   if(tt && tt.pct != null && tt.n >= 1){
-    const meas = withGoal.filter(p => p.measured), asOf = meas.map(p => p.bm.asOf).sort().pop() || null, wd = UMCore.monthWorkdays(msMonth(), asOf);
-    const st = asOf ? msPace(tt.ach, tt.goal, wd.done, wd.total) : null;
+    const meas = withGoal.filter(p => p.measured), asOf = meas.map(p => p.bm.asOf).sort().pop() || null, wd = UMCore.monthWorkdays(msVMonth(v), asOf);
+    const st = asOf && !closed ? msPace(tt.ach, tt.goal, wd.done, wd.total) : null, cs = asOf && closed ? msClosedOf(tt.ach, tt.goal, meas, closed) : null;
     // teamTargetNow (the app-wide rule) counts someone with a target and no sales figure as 0: said, so its % and the sales card's can be told apart
     const zero = meas.length ? withGoal.filter(p => !p.measured) : [];
     teamRow = `<div class="ms-person team ms-lbx"><div class="n">Team</div> <div class="p">${tt.pct}%</div>
-      <div class="s">${msKd(tt.ach)} <span>of</span> ${msKd(tt.goal)} · <span>${st ? MS_STATE[st] : 'no figure yet'}</span> · <span>${tt.n} rep${tt.n === 1 ? '' : 's'}</span>${zero.length ? ` · ${msNames(zero.map(p => p.rep))} <span>counted as 0 (no figure in the files)</span>` : ''}</div></div>`;
+      <div class="s">${msKd(tt.ach)} <span>of</span> ${msKd(tt.goal)} · <span>${cs ? MS_CLOSED[cs.word] : st ? MS_STATE[st] : closed ? 'no sales figure' : 'no figure yet'}</span> · <span>${tt.n} rep${tt.n === 1 ? '' : 's'}</span>${zero.length ? ` · ${msNames(zero.map(p => p.rep))} <span>counted as 0 (no figure in the files)</span>` : ''}</div></div>`;
   }
-  const meas = withGoal.filter(p => p.measured), asOf = meas.map(p => p.bm.asOf).sort().pop() || null, wdT = UMCore.monthWorkdays(msMonth(), asOf), expT = msExpected(wdT);
-  const cx = msMemo(sig, 'cx', () => crossInvoiceNote(null, msDigest(sig)));
+  const meas = withGoal.filter(p => p.measured), asOf = meas.map(p => p.bm.asOf).sort().pop() || null, wdT = UMCore.monthWorkdays(msVMonth(v), asOf), expT = closed ? null : msExpected(wdT);
+  const cx = closed ? '' : msMemo(sig, 'cx', () => crossInvoiceNote(null, msDigest(sig)));
   el.innerHTML = `<div class="ms-card ms-people${_msLbAll ? ' ms-all' : ''}">
     <div class="ms-ct"><span class="ms-ttl"><span>${msT('Team Leaderboard')} <small>${msT('(Your Team)')}</small></span></span><span class="ms-act"><button class="ms-va" aria-expanded="${_msLbAll}" onclick="event.stopPropagation(); msLbToggle(this)"><span>${_msLbAll ? 'Show less' : 'View All'}</span>${I('arrowr')}</button>${msInfo('sales')}</span></div>
     <div class="ms-lbhint">${msT('Tap a name to open their screen')} · <span>${monthName} target</span></div>
@@ -1231,11 +1325,12 @@ function renderTargetCard(v, m, P, sig){
 }
 // what the team's figures add for one person: her growth on the same days of last month (execDashboard's
 // byPerson[i].sameDays — the growth her own screen shows), field visits and orders logged in the app
-function msPersonExtra(b){
+function msPersonExtra(b, closed){
   if(!b) return '';
   const parts = [];
   const sd = msOf(b.sameDays), g = sd ? msGrowthMark(sd.growth, sd.fromZero) : null;
-  if(g) parts.push(sd.fromZero ? msT('from zero against the same days last month') : `<span data-ms="person-growth" data-r="${esc(b.rep)}" data-value="${Math.round(sd.growth * 100)}">${g}</span> ${msT('vs the same days last month')}`);
+  // (a month that is over is compared with the month before it — all of it when the files cover both to their ends)
+  if(g) parts.push(sd.fromZero ? msT(closed ? 'from zero against the month before' : 'from zero against the same days last month') : `<span data-ms="person-growth" data-r="${esc(b.rep)}" data-value="${Math.round(sd.growth * 100)}">${g}</span> ${msT(closed ? 'vs the month before' : 'vs the same days last month')}`);
   if(b.visits != null) parts.push(msT(msCount(b.visits, 'field visit', 'field visits')));
   if(b.orders != null) parts.push(msT(msCount(b.orders, 'order logged in the app', 'orders logged in the app')));
   return parts.length ? `<div class="ms-fine">${parts.join(' · ')}</div>` : '';
@@ -1252,7 +1347,7 @@ function msTeamWorkHTML(v, m, week){
   const blocked = N && N.measurable && Array.isArray(N.blocked) ? N.blocked : [];
   const n = Vi ? Vi.count : null;
   html += `<div class="ms-big" data-ms="visits" data-value="${n == null ? '' : n}">${n == null ? '—' : `${msN(n)} <small>${esc(msUnit(n, 'field visit', 'field visits'))}</small>`}</div>
-    <div class="ms-of">${msT('this month, the whole team')}</div>
+    <div class="ms-of">${msT(v.closed ? 'in the month, the whole team' : 'this month, the whole team')}</div>
     <div class="ms-stats">
       <div><span class="ms-l">${msT('Conversion to an order')}</span><b data-ms="conversion" data-value="${C && C.pct != null ? C.pct : ''}">${C && C.pct != null ? msPct(C.pct) : '—'}</b></div>
       <div><span class="ms-l">${msT('Orders logged in the app')}</span><b data-ms="orders" data-value="${O ? O.count : ''}">${O ? msT(msCount(O.count, 'order', 'orders')) : '—'}</b>${O ? `<em data-ms="orders-value" data-value="${O.value}">${msKd(O.value)}</em>` : ''}</div>
@@ -1288,7 +1383,7 @@ function msVisitsHTML(v, m, week){
     <div class="ms-of">${k.goal != null ? `${msT(`goal ${k.goal} a day`)} · ` : ''}${msT(`${mo.count} visits in ${mo.days} working days`)}</div>
     ${up != null ? `<div><span class="ms-pill ${up ? 'good' : 'warn'}">${msT(up ? 'Above goal' : 'Below goal')}</span></div>` : ''}
     <div class="ms-stats">
-      <div><span class="ms-l">${msT('This week')}</span>${k.week ? `<b data-ms="week-visits" data-value="${k.week.count}">${msT(msCount(k.week.count, 'visit', 'visits'))}</b><em>${msT(`${k.week.perDay.toFixed(1)} a day`)}</em>` : '<b>—</b>'}</div>
+      ${v.closed ? '' : `<div><span class="ms-l">${msT('This week')}</span>${k.week ? `<b data-ms="week-visits" data-value="${k.week.count}">${msT(msCount(k.week.count, 'visit', 'visits'))}</b><em>${msT(`${k.week.perDay.toFixed(1)} a day`)}</em>` : '<b>—</b>'}</div>`}
       <div><span class="ms-l">${msT('Doctors')}</span>${k.doctors != null ? `<b data-ms="doctors" data-value="${k.doctors}">${k.doctorsGoal != null ? msT(`${k.doctors} of ${k.doctorsGoal}`) : msN(k.doctors)}</b>${k.doctorsBy != null ? `<em>${msT(`expected ${k.doctorsBy}`)}</em>` : ''}` : '<b>—</b>'}</div>
       <div><span class="ms-l">${msT('New accounts')}</span>${accOk ? `<b data-ms="accounts" data-value="${k.accounts}">${k.accountsGoal != null ? msT(`${k.accounts} of ${k.accountsGoal}`) : msN(k.accounts)}</b>` : `<b>—</b>${NC && !NC.measurable ? `<em>${msT('not measured yet')}</em>` : ''}`}</div>
     </div>`;
@@ -1321,7 +1416,7 @@ function msAdvHead(){ return `<div class="ms-ct"><span class="ms-ttl"><span clas
 function msAdvLead(m){
   const D = m && msOf(m.D); if(!D) return '';
   const A = msOf(D.achievement) || {}, Pd = msOf(D.perDay) || {}, wd = msOf(Pd.workdays) || {};
-  if(A.pct == null) return '';
+  if(A.pct == null || (m.view && m.view.closed && D.remaining !== 0)) return '';   // a month that is over needs nothing a day
   if(D.remaining === 0) return `<div class="ms-lead">${I('check')}<span>${msT('Target reached')}</span></div>`;
   if(Pd.amount == null) return '';
   return `<div class="ms-lead">${I('target')}<span><span>${msT('To reach the target:')}</span> <b>${msKd(Pd.amount)}</b> <span>${msT('per working day')}</span>${wd.left != null ? ` · <span>${msT(msCount(wd.left, 'day left', 'days left'))}</span>` : ''}</span></div>`;
@@ -1337,6 +1432,7 @@ function msAdvisorHTML(v, m){
   const due = msAdvDue(v), over = due.filter(c => followStatus(c.nextFollowUp) === 'overdue').length;
   let lead;
   if(!D) lead = m && m.failed ? msT("The month's figures could not be worked out on this device.") : msT('Calculating the month…');
+  else if(v.closed) lead = `<span data-notr>${esc(msMonthName(v.month))}</span> · ${msT(A.pct == null ? (D.sales && D.sales.measured ? 'No sales target on file for this month' : 'No sales figure for this month') : D.remaining === 0 ? 'The target was reached.' : 'The target was not reached.')}`;   // a month that is over (v131)
   else if(A.pct == null) lead = msT(D.sales && D.sales.measured ? 'No sales target on file for this month' : 'No sales figure for this month yet.');
   else if(D.remaining === 0) lead = msT(team ? 'The team target is reached this month.' : own ? 'Your target is reached this month.' : 'The target is reached this month.');
   else if(Pd.amount != null) lead = `<span>${msT('You need')}</span> <b>${msKwd(Pd.amount)}</b> <span>${msT(team ? 'in daily sales to reach the team target.' : own ? 'in daily sales to reach your target.' : 'in daily sales to reach the target.')}</span>`;
@@ -1376,6 +1472,15 @@ function msAdvisorSheet(){
 function msStatusHTML(v, m, P){
   const D = m && msOf(m.D); if(!D) return '';
   const A = msOf(D.achievement) || {}, Pd = msOf(D.perDay) || {}, wd = msOf(Pd.workdays) || {};
+  if(v.closed){                                            // a month that is over (v131): its verdict, its final %, its report
+    const pair = (P || []).filter(p => p.goal && p.measured), cuts = pair.map(p => p.bm.asOf).sort();
+    const cs = A.pct != null ? msClosedOf(A.achieved, A.target, pair, v.month) : null;
+    const title = cs ? MS_CLOSED[cs.word] : D.sales && D.sales.measured ? 'No sales target on file for this month' : 'No sales figure for this month';
+    const sub = A.pct != null ? `${msPct(A.pct)} ${msT('achieved')}${cuts.length ? ` · ${msT('sales files to')} ${msDate(cuts[cuts.length - 1])}` : ''}` : '';
+    return `<div class="ms-st ${cs ? cs.tone : 'none'}" data-ms="closed-state" data-value="${cs ? cs.word : ''}"><span class="ms-stic">${I(cs && cs.word === 'reached' ? 'trend' : cs && cs.tone === 'warn' ? 'alert' : 'info')}</span>
+    <div class="ms-stt">${msT(title)}</div>${sub ? `<div class="ms-sts">${sub}</div>` : ''}
+    <button class="ms-stb" onclick="renderMonthClose('${jsArg(v.month)}')"><span>${msT('View detailed report')}</span>${msChev()}</button></div>`;
+  }
   const exp = msExpected(wd), pace = A.pct != null ? msPace(A.achieved, A.target, wd.done, wd.total) : null;
   const tone = pace === 'behind' ? 'warn' : pace ? 'good' : 'none';
   const title = pace ? MS_STATE[pace] : D.sales && D.sales.measured ? 'No sales target on file for this month' : 'No sales figure for this month yet.';
@@ -1427,7 +1532,8 @@ function msNeedsHTML(v, m){
     rows.push(msAct('cal2', `${msT('Follow-up:')} ${msData(c.name)}`, `${ov ? `${msT('Overdue since')} ${msDate(c.nextFollowUp)}` : msT('Today')}${c.rep ? ' · ' + msWho(c.rep) : ''}`, ` data-c="${esc(c.id)}" onclick="confirmFollowUp(this.dataset.c)"`, ov ? 'warn' : ''));
   });
   let more = '';
-  if(act && act.measurable){
+  if(v.closed){}                                          // a month that is over: the customers to act on belong to the running month
+  else if(act && act.measurable){
     const u = Array.isArray(act.under) ? act.under : [], p = Array.isArray(act.potential) ? act.potential : [];
     if(u[0]) rows.push(msActRow(u[0], 'under', v));
     if(p[0]) rows.push(msActRow(p[0], 'potential', v));
@@ -1478,10 +1584,21 @@ function msKpisHTML(v, m, sig){
   const card = (cls, icon, label, small, value, below, spark, action, k, kv, title) => `<button class="ms-kc${cls ? ' ' + cls : ''}${spark ? ' sp' : ''}" onclick="${action}"${title ? ` title="${esc(trOf(title) || title)}"` : ''}><span class="ms-kic">${icon.charAt(0) === 'n' ? IF(icon) : I(icon)}</span><span class="ms-kb"><span class="ms-kl">${Array.isArray(label) ? `<span class="kl-d">${msT(label[0])}</span><span class="kl-m">${msT(label[1])}</span>` : `<span>${msT(label)}</span>`}${small ? `<small>${msT(small)}</small>` : ''}</span><span class="ms-kv"${k ? ` data-ms="${k}" data-value="${kv == null ? '' : kv}"` : ''}>${value}</span>${below || ''}</span>${spark || ''}</button>`;
   const out = [];
   // 1 — the KPI score (the scorecard's 10 measures): the team = the average of the people of REPS who have one
-  const K = msOf(H.kpi), score = K ? K.current : null;
+  const K = msOf(H.kpi), score = K ? K.current : null, closed = !!v.closed;
   out.push(card('', 'users', team ? 'Team Performance' : own ? 'My Performance' : 'Performance', team ? '(Your Team)' : '', score != null ? msN(score + '%') : '—',
-    K ? (K.delta != null ? msDelta(K.delta, 'points against the same days last month') : `<span class="ms-ks">${msT(score != null ? 'KPI score out of 100' : 'No visit logged this month yet')}</span>`) : `<span class="ms-ks">${m ? '—' : wait}</span>`,
+    K ? (K.delta != null ? msDelta(K.delta, closed ? 'points against the month before' : 'points against the same days last month') : `<span class="ms-ks">${msT(score != null ? 'KPI score out of 100' : closed ? 'No visit logged in this month' : 'No visit logged this month yet')}</span>`) : `<span class="ms-ks">${m ? '—' : wait}</span>`,
     K ? msSpark(K.months.map(x => x.score)) : '', team ? 'openKpiScorecard()' : 'msKpi()', 'kpi', score, 'KPI score out of 100 (the KPI scorecard), month by month'));
+  // a month that is over (v131): the month's own figures in the three other cards — its field visits, the orders logged
+  // in the app in it (never sales), and its invoiced sales against the month before (execDashboard for that month)
+  if(closed){
+    const Vi = D && msOf(D.visits), O = D && msOf(D.orders), sd = D && msOf(D.sameDays), g = sd ? msGrowth(sd) : null;
+    out.push(card('', 'ncal', 'Field visits', '', Vi ? msN(Vi.count) : '—', `<span class="ms-ks">${D ? msT('in the whole month') : wait}</span>`, '', "msHow('work')", 'month-visits', Vi ? Vi.count : null, 'Field visits logged in the month (a joint visit once; calls and phone orders are not visits)'));
+    out.push(card('', 'clip2', 'Orders logged in the app', '', O ? msN(O.count) : '—', O ? `<span class="ms-ks">${msKd(O.value)} · ${msT('not invoiced sales')}</span>` : `<span class="ms-ks">${D ? '—' : wait}</span>`, '', "msHow('work')", 'month-orders', O ? O.count : null));
+    out.push(card('fc', 'trend2', ['Against the month before', 'Month before'], '', g || '—',
+      `<span class="ms-ks">${!D ? wait : sd && sd.measured ? `${msKd(sd.previous)} · ${esc(msMon(sd.month, false))}` : msT(sd && sd.why === 'nocurrent' ? 'No sales figure for this month' : 'No sales figure for the month before')}</span>`,
+      '', "msHow('sales')", 'month-growth', sd && sd.measured && sd.growth != null ? Math.round(sd.growth * 100) : null, 'Invoiced sales of the month against the month before it (the ERP sales files)'));
+    return out.join('');
+  }
   // 2 — today's field visits of the view's people (a joint visit once; calls and phone orders are not visits)
   const VD = UMCore.homeVisitDays(visits || [], v.reps, todayStr(), 10);
   out.push(card('', 'ncal', "Today's Visits", '', msN(VD.today), msDelta(VD.today - VD.weekAgo, 'against the same day last week'), msSpark(VD.days.map(x => x.count)), 'msGoCal()', 'today-visits', VD.today, 'Field visits logged today; the line: each working day of the last two weeks'));
@@ -1522,7 +1639,7 @@ function msChartHTML(v, m){
   const withT = A.pct != null && !!Pr && Array.isArray(Pr.days) && Pr.days.length > 0;
   if(!Dy || !Dy.measured || !Array.isArray(Dy.days) || !Dy.days.length)
     return html + `<div class="ms-note">${msT(Dy ? 'No sales figure for this month yet, so no weekly bars.' : 'The weekly figures are not available on this device yet.')}</div>`;
-  const W = UMCore.homeWeeks(msMonth(), withT ? Pr.days : Dy.days, withT ? A.target : null);
+  const W = UMCore.homeWeeks(msVMonth(v), withT ? Pr.days : Dy.days, withT ? A.target : null);
   return html + `<div class="ms-wk">${msWeeksSVG(W)}</div>` + (withT && ((A.noTarget || []).length || (A.notMeasured || []).length) ? `<div class="ms-fine">${msT('Drawn for the people with a target and a sales figure:')} ${msNames(A.people || [])}.</div>` : '');
 }
 function msWeeksSVG(W){
@@ -1598,7 +1715,7 @@ function msDailyHTML(v, m){
   const team = v.kind === 'team', own = v.kind === 'person' && v.own;
   const D = m && msOf(m.D);
   const title = team ? 'Sales day by day against the target' : own ? 'My sales day by day against my target' : 'Sales day by day against the target';
-  const keys = `<span class="ms-keys"><span><i></i>${msT('Achieved so far')}</span><span><i class="t"></i>${msT('Line to the target')}</span><span><i class="f"></i>${msT('Forecast')}</span></span>`;
+  const keys = `<span class="ms-keys"><span><i></i>${msT(v.closed ? 'Achieved' : 'Achieved so far')}</span><span><i class="t"></i>${msT('Line to the target')}</span>${v.closed ? '' : `<span><i class="f"></i>${msT('Forecast')}</span>`}</span>`;
   let html = `<div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-green">${I('chart')}</span><span>${msT(title)}</span></span><span class="ms-act">${keys}${msInfo('chart')}</span></div>`;
   if(!D) return html + msWait(m);
   const Dy = msOf(D.daily), A = msOf(D.achievement) || {}, F = msOf(D.forecast);
@@ -1613,7 +1730,7 @@ function msDailyHTML(v, m){
   }
   else html += `<div class="ms-note">${msT(Dy ? 'No sales figure for this month yet, so no day by day.' : 'The day-by-day figures are not available on this device yet.')}</div>`;
   // underneath: against earlier months (team), or what she logged in the app (a person)
-  const cells = [msCmpCell(msOf(D.sameDays), 'Same days last month', 'cmp', false)];
+  const cells = [msCmpCell(msOf(D.sameDays), v.closed ? 'The month before' : 'Same days last month', 'cmp', false)];
   if(team){
     if(msOf(D.lastYear)) cells.push(msCmpCell(D.lastYear, 'Same month last year', 'cmp-year', true));
     const Y = msOf(D.ytd);
@@ -1706,7 +1823,7 @@ function msBrandsHTML(v, m, P){
   if(!D) return html + msWait(m);
   const rows = B && Array.isArray(B.rows) ? B.rows.filter(b => b && (b.net || b.target)) : [];
   if(!rows.length) return html + `<div class="ms-note">${msT(B && B.total == null ? 'No sales figure for this month yet.' : 'No brand sold and no brand target this month.')}</div>`;
-  const wd = msOf((msOf(D.perDay) || {}).workdays), exp = msExpected(wd);
+  const wd = msOf((msOf(D.perDay) || {}).workdays), exp = v.closed ? null : msExpected(wd);
   const name = k => (m.brands && m.brands[k]) || k;
   // the percentage is what the people with this brand's target sold of it ÷ their targets (achieved ÷ goal);
   // what others sold of it (no target of theirs) is said beside it, never put into the percentage
@@ -1726,13 +1843,18 @@ function msCustHTML(v, m){
   const D = m && msOf(m.D), C = D && msOf(D.customers), act = D && msOf(D.act);
   const acc = C && Array.isArray(C.accounts) ? C.accounts.filter(a => a && !a.channel && a.net > 0) : [];
   // no file holds the month (no totals): no sales figure — never "no customer invoiced", which only a file could say
-  const none = msT(!C || !C.totals || C.totals.total == null ? 'No sales figure for this month yet.' : 'No customer invoiced this month yet.');
+  const none = msT(!C || !C.totals || C.totals.total == null ? (v.closed ? 'No sales figure for this month' : 'No sales figure for this month yet.') : v.closed ? 'No customer invoiced in this month' : 'No customer invoiced this month yet.');
   const big = list => `<div class="ms-items">${list.map(a => `<button class="ms-item"${a.clinicId != null ? ` data-c="${esc(String(a.clinicId))}" onclick="openClinicDetail(this.dataset.c)"` : ' disabled'}>${a.cls ? `<span class="ms-cls" data-notr>${esc(a.cls)}</span>` : ''}<div class="t"><div>${msData(a.name)}</div>${team && Array.isArray(a.reps) && a.reps.length ? `<div class="s">${a.reps.map(msWho).join(' + ')}</div>` : ''}</div><b>${msKd(a.net)}</b></button>`).join('')}</div>`;
   if(team){
-    let html = `<div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-gold">${I('building')}</span><span>${msT('Biggest customers this month')}</span></span>${msInfo('cust')}</div>`;
+    let html = `<div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-gold">${I('building')}</span><span>${msT(v.closed ? 'Biggest customers in the month' : 'Biggest customers this month')}</span></span>${msInfo('cust')}</div>`;
     if(!D) return html + msWait(m);
     html += acc.length ? big(acc.slice(0, 5)) : `<div class="ms-note">${none}</div>`;
     return html + `<button class="ms-more" onclick="switchView('clinics')">${msT('All customers')} ${msChev()}</button>`;
+  }
+  if(v.closed){                                            // a month that is over: who bought in it (acting is for the running month)
+    let html = `<div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-gold">${I('building')}</span><span>${msT(own ? 'My biggest customers in the month' : 'Biggest customers in the month')}</span></span>${msInfo('pcust')}</div>`;
+    if(!D) return html + msWait(m);
+    return html + (acc.length ? big(acc.slice(0, 5)) : `<div class="ms-note">${msT(!C || !C.totals || C.totals.total == null ? 'No sales figure for this month' : 'No customer invoiced in this month')}</div>`);
   }
   let html = `<div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-gold">${I('building')}</span><span>${msT(own ? 'My customers to act on' : 'Customers to act on')}</span></span>${msInfo('pcust')}</div>`;
   if(!D) return html + msWait(m);
@@ -1758,10 +1880,10 @@ function msRowsHTML(v, m){
     rows.push(row('Performance score (KPI)', k && k.total != null ? msT(`${k.total} of 100`) : m ? '—' : wait, 'msKpi()', ' data-row="kpi"'));
   }
   const sd = D && msOf(D.sameDays), g = msGrowth(sd);
-  rows.push(row(own ? 'My sales day by day' : 'Sales day by day', D ? (g ? `${g} ${msT('vs the same days last month')}` : msT(sd && !sd.measured ? (sd.why === 'nocurrent' ? 'No sales figure for this month yet.' : 'No sales figure for the month before') : 'In the Report tab')) : wait, `msGoReports(this.dataset.r)`, dr));
+  rows.push(row(own ? 'My sales day by day' : 'Sales day by day', D ? (g ? `${g} ${msT(v.closed ? 'vs the month before' : 'vs the same days last month')}` : msT(sd && !sd.measured ? (sd.why === 'nocurrent' ? (v.closed ? 'No sales figure for this month' : 'No sales figure for this month yet.') : 'No sales figure for the month before') : 'In the Report tab')) : wait, `msGoReports(this.dataset.r)`, dr));
   const B = D && msOf(D.byBrand), bp = B && Array.isArray(B.rows) ? B.rows.filter(b => b && b.pct != null).map(b => b.pct) : [];
-  rows.push(row(own ? 'My brands' : 'Brands', D ? (bp.length ? msT(bp.length === 1 ? `${bp[0]}% of the brand target` : `between ${Math.min.apply(null, bp)}% and ${Math.max.apply(null, bp)}% of the brand targets`) : msT('In the month report')) : wait, `renderMonthClose('${msMonth()}')`));
-  const C = D && msOf(D.customers), act = D && msOf(D.act);
+  rows.push(row(own ? 'My brands' : 'Brands', D ? (bp.length ? msT(bp.length === 1 ? `${bp[0]}% of the brand target` : `between ${Math.min.apply(null, bp)}% and ${Math.max.apply(null, bp)}% of the brand targets`) : msT('In the month report')) : wait, `renderMonthClose('${jsArg(msVMonth(v))}')`));
+  const C = D && msOf(D.customers), act = v.closed ? null : D && msOf(D.act);
   const top = C && Array.isArray(C.accounts) ? C.accounts.filter(a => a && !a.channel && a.net > 0)[0] : null;
   const nAct = act && act.measurable ? (act.under || []).length + (act.potential || []).length : 0;
   rows.push(row(own ? 'My customers' : 'Customers', D ? [nAct ? msT(msCount(nAct, 'to act on', 'to act on')) : '', top ? `${msT('biggest:')} ${msData(top.name)}` : ''].filter(Boolean).join(' · ') || msT('Who bought this month, on the Clinics screen') : wait,
@@ -1843,20 +1965,22 @@ function msHow(id){
         A.pct != null ? `<div>${msN(`${f2(A.achieved)} ÷ ${f2(A.target)} × 100 = ${A.pct}%`)}</div>${some ? kv(msT('People counted'), msNames(A.people)) : ''}` : `<div>${msT('Needs a sales target and a sales figure for the same person')}</div>`);
       body += sec('Remaining to target', 'The same target and invoiced sales as the achievement percentage.', 'Remaining = max(target − invoiced sales, 0)',
         D.remaining != null ? `<div>${msN(`${f2(A.target)} − ${f2(A.achieved)}`)} = ${msKd(D.remaining)}</div>` : '');
-      body += sec('Needed per working day', 'The remaining target, and the working days (Sunday to Thursday) after the last day the sales files cover.', 'Needed per working day = remaining ÷ working days left',
+      if(v.closed) body += sec('The month is over', 'The ERP sales files to the last day they cover, against the working days (Sunday to Thursday) of the month.', '',   // nothing is left to divide by (v131)
+        `<div class="ms-fine">${msT(`Working days of the month: ${wd.total} · done: ${wd.done} · left: ${wd.left}`)}</div>`);
+      else body += sec('Needed per working day', 'The remaining target, and the working days (Sunday to Thursday) after the last day the sales files cover.', 'Needed per working day = remaining ÷ working days left',
         (Pd.amount != null ? `<div>${msN(`${f2(D.remaining)} ÷ ${wd.left}`)} = ${msKd(Pd.amount)}</div>` : D.remaining > 0 && wd.left === 0 ? `<div>${msT('no working day left')}</div>` : '')
         + `<div class="ms-fine">${msT(`Working days of the month: ${wd.total} · done: ${wd.done} · left: ${wd.left}`)}</div>`);
-      const exp = msExpected(wd);
+      const exp = v.closed ? null : msExpected(wd);
       if(exp != null) body += sec('Expected by now (the dark line)', 'The working days (Sunday to Thursday) from day 1 to the last day the sales files cover, against the working days of the month.',
         'Expected % = working days done ÷ working days of the month × 100. On pace from 90% of the expected figure, ahead from 100% (the rule of the management report).', `<div>${msN(`${wd.done} ÷ ${wd.total} × 100 = ${exp}%`)}</div>`);
       // each person's line with her own invoiced figure in it; the card's "% of target" worked out for the people with a target
-      if(F) body += sec('Forecast for the month', 'The pace of invoiced sales so far in the ERP files, person by person — the formula of the management report.',
+      if(F && !F.closed) body += sec('Forecast for the month', 'The pace of invoiced sales so far in the ERP files, person by person — the formula of the management report.',
         'Forecast = invoiced so far ÷ working days done × working days of the month, for each person, then added up. A projection, not a sale. Its % of the target is cut to a whole percent, never rounded up across 90% or 100% (the pace rule): 89.7% is 89%.',
         F.amount != null ? Object.keys(F.byRep || {}).map(r => { const x = F.byRep[r], b = (Array.isArray(D.byPerson) ? D.byPerson : []).find(p => p && p.rep === r);
             return kv(msWho(r), `${msN(`${f2(b ? b.amount : 0)} ÷ ${Math.max(1, x.done)} × ${x.total}`)} = ${msKd(x.amount)}`); }).join('') + kv(msT('Total'), msKd(F.amount))
           + (F.pct != null && F.forTarget != null && F.target != null ? kv(`${msT('% of target')} (${msNames(A.people)})`, msN(`${f2(F.forTarget)} ÷ ${f2(F.target)} × 100 = ${F.pct}%`)) : '') : '');
       const sd = msOf(D.sameDays);
-      if(sd) body += sec('Against the same days of the month before', 'The ERP sales files of both months, for the people measured in both.', GROWTH,
+      if(sd) body += sec(v.closed ? 'Against the month before' : 'Against the same days of the month before', 'The ERP sales files of both months, for the people measured in both.', GROWTH,
         cmpView(sd, 'No sales figure for the month before (no sales file covers it, or the files hold none of these people), so nothing to compare with'));
     }
   } else if(id === 'work'){
@@ -1885,7 +2009,7 @@ function msHow(id){
     const Dy = D && msOf(D.daily), sd = D && msOf(D.sameDays), ly = D && msOf(D.lastYear), Y = D && msOf(D.ytd), A = D && msOf(D.achievement) || {};
     const Pr = Dy && msOf(Dy.pair), withT = A.pct != null && !!Pr && Array.isArray(Pr.days) && Pr.days.length > 0, days = withT ? Pr.days : Dy && Dy.days;
     // Sales Performance (the weekly bars), with this view's numbers week by week
-    const Wk = Dy && Dy.measured && Array.isArray(days) && days.length ? UMCore.homeWeeks(msMonth(), days, withT ? A.target : null) : null;
+    const Wk = Dy && Dy.measured && Array.isArray(days) && days.length ? UMCore.homeWeeks(msVMonth(v), days, withT ? A.target : null) : null;
     body += sec('Sales Performance (the weekly bars)', 'The ERP sales files: the same lines as the month figure, of the people with a target and a sales figure (with no target: everyone\'s).',
       'W1 = days 1–7, W2 = 8–14, W3 = 15–21, W4 = day 22 to the end of the month. A bar = the invoiced sales from day 1 to the last day of its week (the running week: to the last day the files cover — the month figure). The dashed line = the target × the working days (Sunday to Thursday) from day 1 to that day ÷ the working days of the month.',
       Wk ? Wk.map(w => kv(`<span>${esc('W' + w.week)}</span> (${msDate(w.from)} – ${msDate(w.to)})`, `${w.achieved != null ? msKd(w.achieved) : '—'}${w.pace != null ? ` · ${msT('target pace')} ${msKd(w.pace)}` : ''}`)).join('') : '');
@@ -1894,7 +2018,7 @@ function msHow(id){
       Dy && Dy.measured && Array.isArray(days) ? kv(msT('Days'), msN(days.length)) + kv(withT ? `${msT('Total')} (${msNames(A.people)})` : msT('Total'), msKd(days.reduce((a, d) => a + (Number(d.net) || 0), 0)))
         + (withT ? kv(msT('Sales target'), msKd(A.target)) : '') : '');
     const cmp = (t, g, none) => sec(t, 'The ERP sales files of both months, for the people measured in both.', GROWTH, cmpView(g, none));
-    body += cmp('Against the same days of the month before', sd, 'No sales figure for the month before (no sales file covers it, or the files hold none of these people), so nothing to compare with');
+    body += cmp(v.closed ? 'Against the month before' : 'Against the same days of the month before', sd, 'No sales figure for the month before (no sales file covers it, or the files hold none of these people), so nothing to compare with');
     if(ly) body += cmp('Against the same month a year before', ly, 'No sales figure for that month a year before (no sales file covers it, or the files hold none of these people), so nothing to compare with');
     if(Y){
       const L = msOf(Y.like) || {};
