@@ -201,6 +201,6 @@ const near = (a, b) => a != null && b != null && Math.abs(a - b) < 0.011;
   check('L13 no page errors', errors.length === 0, errors.slice(0, 5));
   await ctx.close(); await browser.close(); server.close();
   console.log(results.join('\n'));
-  console.log(failed ? `\n${failed} FAILED` : '\nALL PASSED');
+  console.log(failed ? `\n${failed} CHECK(S) FAILED` : '\nALL CHECKS PASSED');   // the words tests/e2e/run-all.js reads
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
