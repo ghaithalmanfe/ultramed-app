@@ -5509,6 +5509,21 @@ describe('management dashboard (v123)', () => {
     assert.equal(stale.sameDays.score, full.sameDays.score);
   });
 
+  test('home series: the KPI months of a month that is over (opts.month, v131) — they end on it, run to its last day, and compare with all of the month before', () => {
+    const d = data(), run = core.homeKpiMonths(d, { reps, months: 3 });   // today: 8 October 2026
+    const K = core.homeKpiMonths(d, { reps, months: 3, month: '2026-09' });
+    assert.deepEqual(K.months.map(m => m.month), ['2026-07', '2026-08', '2026-09']);
+    assert.equal(K.months[2].to, '2026-09-30'); assert.equal(K.closed, true); assert.equal(run.closed, false);
+    assert.equal(K.current, run.months[1].score);                               // September's score, as the running series has it
+    const sep = [M, R].map(r => core.kpiScorecard(d, { rep: r, from: '2026-09-01', to: '2026-09-30' }).total);
+    assert.equal(K.current, Math.round((sep[0] + sep[1]) / 2));
+    assert.deepEqual([K.sameDays.month, K.sameDays.to], ['2026-08', '2026-08-31']); // all of August, not "the same days"
+    // the running month given, a month to come, or nothing: the running month's series, as before
+    assert.deepEqual(core.homeKpiMonths(d, { reps, months: 3, month: '2026-10' }), run);
+    assert.deepEqual(core.homeKpiMonths(d, { reps, months: 3, month: '2026-11' }), run);
+    assert.deepEqual(core.homeKpiMonths(d, { reps, months: 3, month: 'x' }), run);
+  });
+
   test('home series: the target card\'s ring says the achievement to one decimal (pct1), the same division as pct', () => {
     const D = core.execDashboard(data(), { reps });
     assert.equal(D.achievement.pct1, Math.round(D.achievement.achieved / D.achievement.target * 1000) / 10);

@@ -333,6 +333,7 @@ function openMonthReports(){
   showModal(`
     <h3 style="margin-top:0;" data-ic="book">📚 Month reports</h3>
     <p style="color:var(--muted); font-size:12.5px; margin-top:-6px;">Open any month — even after it has ended — to see its target, achieved, % and every detail. Uploading the DSR file of the month's last day (or later) updates its month by itself.</p>
+    ${(pm => pm && sorted.includes(pm) ? `<button class="btn secondary" style="margin:0 0 10px;" data-ms="show-prev" onclick="closeModal(); msShowMonth('${jsArg(pm)}')"><span>Show on the main screen:</span> <span data-notr>${esc(monthLabel(pm))}</span></button>` : '')(typeof msPrevMonth === 'function' ? msPrevMonth() : null)}
     ${sorted.map(m=>`<div class="card clickable row-between" onclick="renderMonthClose('${jsArg(m)}')">
       <span style="font-weight:700;">${monthLabel(m)}</span><span style="color:var(--muted);">›</span>
     </div>`).join('')}
