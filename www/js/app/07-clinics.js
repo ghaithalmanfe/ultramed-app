@@ -1101,7 +1101,7 @@ function openClinicDetail(id){
           <button class="btn secondary small" onclick="addDoctor('${jsArg(c.id)}')">Add doctor</button>`)}
         ${ownSec('compass', decisionMapBlock(c))}
         ${sec('clock', 'Visit history', cVisits.length===0 ? '<div style="color:var(--muted); font-size:13.5px;">No visits yet.</div>' :
-      cVisits.map(v=>`<div class="visit-hist">${v.callOnly?`<em>${CHANNEL_LABELS[v.channel]||'📞 Call'}${v.contactName?' with '+esc(v.contactName):''}</em> · `:''}<strong>${fmtDate(v.date)}</strong>${v.orderTaken?' · '+money(v.orderTotal):''} · ${esc(v.rep)}${jointTag(v)}${v.mood?' · '+({pleased:'😊',neutral:'😐',concerned:'😟'}[v.mood]||''):''}${v.editHistory&&v.editHistory.length?` · <span style="color:var(--amber-ink); cursor:pointer;" onclick="event.stopPropagation(); showEditHistory('${jsArg(v.id)}')">✏️ edited</span>`:''}${contactNames(v,c)?`<br><span style="color:var(--muted); font-size:12.5px;">👥 ${esc(contactNames(v,c))}</span>`:''}${rxLinesHTML(v,c)}${v.notes ? (rxPadsOf(v) ? '' : '<br>')+esc(v.notes) : ''}
+      cVisits.map(v=>`<div class="visit-hist">${v.callOnly?`<em>${CHANNEL_LABELS[v.channel]||'📞 Call'}${v.contactName?' with '+esc(v.contactName):''}</em> · `:''}${UMCore.isEventVisit(v) ? `<em dir="auto">${esc(UMCore.visitLabel(v, '', uiLang === 'ar'))}</em> · ` : ''}<strong>${fmtDate(v.date)}</strong>${v.orderTaken?' · '+money(v.orderTotal):''} · ${esc(v.rep)}${jointTag(v)}${v.mood?' · '+({pleased:'😊',neutral:'😐',concerned:'😟'}[v.mood]||''):''}${v.editHistory&&v.editHistory.length?` · <span style="color:var(--amber-ink); cursor:pointer;" onclick="event.stopPropagation(); showEditHistory('${jsArg(v.id)}')">✏️ edited</span>`:''}${contactNames(v,c)?`<br><span style="color:var(--muted); font-size:12.5px;">👥 ${esc(contactNames(v,c))}</span>`:''}${rxLinesHTML(v,c)}${v.notes ? (rxPadsOf(v) ? '' : '<br>')+esc(v.notes) : ''}
         ${(v.photos&&v.photos.length)?`<div class="photo-row">${v.photos.map(ph=>`<img class="photo-thumb" src="${esc(safeImg(ph.thumb))}" data-cap="${esc(c.name)}" onclick="event.stopPropagation(); showLightbox('${jsArg(ph.id)}', this.dataset.cap)">`).join('')}</div>${photoWaitHTML(v)}`:''}
       </div>`).join(''))}
       </div>
@@ -1346,6 +1346,8 @@ function orderItemName(it){
 // (deleted clinics keep their name in history), then an explicit marker —
 // far more useful than a bare "Unknown".
 function clinicNameOf(id, v){
+  // an event (v132): its own name, in the screen's language, then its partner clinic when it has one
+  if(v && UMCore.isEventVisit && UMCore.isEventVisit(v)) return UMCore.visitLabel(v, id ? clinicNameOf(id) : '', uiLang === 'ar');
   if(!id) return '(no clinic)';
   const c = clinics.find(x=>x.id===id);
   if(c) return c.name;
@@ -1553,14 +1555,18 @@ async function saveEditProduct(key){
 
 // ---- RECYCLE BIN (soft delete) ----
 const BIN_DAYS = 30;
-async function moveToBin(kind, item, label){
+async function moveToBin(kind, item, label){ return moveManyToBin(kind, [item], () => label); }
+// Several at once (v132: every day of an event): ONE save of the bin holds them all, or none of them — a delete
+// whose safety copies landed only in part would leave days with no way back.
+async function moveManyToBin(kind, items, labelOf){
   recycleBin[kind] = recycleBin[kind] || [];
-  recycleBin[kind].push({...item, _deletedAt: Date.now(), _label: label});
+  const at = Date.now(), ids = new Set(items.map(x => x.id));
+  items.forEach(item => recycleBin[kind].push({...item, _deletedAt: at, _label: labelOf(item)}));
   const r = await persistTold('recycleBin');
   if(!r.ok){
     // The bin is a whole document (no offline queue): a delete whose safety
     // copy never landed would be a delete with no way back — refuse it.
-    recycleBin[kind] = recycleBin[kind].filter(x=>x.id!==item.id);
+    recycleBin[kind] = recycleBin[kind].filter(x=>!(ids.has(x.id) && x._deletedAt === at));
     const o = r.outcome || {};
     showToast(o.denied ? '🔒 Not allowed — nothing was deleted (ask the supervisor)'
       : o.tooLarge ? '🛑 The recycle bin is too large for the cloud — nothing was deleted. Ask the supervisor.'

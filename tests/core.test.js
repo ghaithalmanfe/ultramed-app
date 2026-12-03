@@ -6187,3 +6187,71 @@ describe('adding a product that joins the system (v130, the owner\'s request of 
     assert.deepEqual(v.cats, ['Brush heads', 'Interdental']);
   });
 });
+
+// v132 (the owner's request of 3 Dec): a joint visit names several colleagues, and an event over several days is one
+// field visit per day (his rule), with a partner clinic or none.
+describe('a joint visit with several colleagues, and an event over several days (v132)', () => {
+  const G = 'Dr. Ghaith', M = 'Mariam', R = 'Renova';
+  test('every colleague on a joint visit: withReps beside withRep (its first, for older versions); an older version\'s change stands', () => {
+    assert.deepEqual(core.visitWith({ rep: G, withRep: M, withReps: [M, R] }), [M, R]);
+    assert.deepEqual(core.visitWith({ rep: G, withRep: M }), [M]);                                  // a record before v132
+    assert.deepEqual(core.visitWith({ rep: G, withRep: M, withReps: [M, R, R, G, ''] }), [M, R]);   // once each, never the one who logged it
+    assert.deepEqual(core.visitWith({ rep: G, withRep: R, withReps: [M, R] }), [R]);                // an older version changed the colleague
+    assert.deepEqual(core.visitWith({ rep: G, withRep: null, withReps: [M, R] }), []);              // …or made it solo
+    assert.deepEqual(core.visitWith(null), []);
+    const v = { rep: G, withRep: M, withReps: [M, R] };
+    assert.deepEqual([core.repWasThere(v, G), core.repWasThere(v, M), core.repWasThere(v, R), core.repWasThere(v, 'X'), core.repWasThere(v, ''), core.repWasThere(v, null)], [true, true, true, false, false, false]);
+  });
+  test('it counts for each of them: the KPI\'s visits, the plan done, the team counts it once', () => {
+    const clinics = [{ id: 'c1', name: 'Harbor', rep: M, cls: 'A' }];
+    const visits = [{ id: 'v1', clinicId: 'c1', rep: G, withRep: M, withReps: [M, R], date: '2026-12-02', products: [], doctorIds: [] }];
+    const data = { today: '2026-12-03', clinics, visits, erpSales: { periods: [] }, targets: {}, events: [], dayPlans: {} };
+    [G, M, R].forEach(r => {
+      const card = core.kpiScorecard(data, { rep: r, from: '2026-12-01', to: '2026-12-03' });
+      const n = (card.items.find(x => x.key === 'visits') || {}).n || {};
+      assert.equal(n.count, 1, r);
+    });
+    const keys = core.planVisitKeys(visits);
+    [G, M, R].forEach(r => assert.ok(keys.has('2026-12-02|' + r + '|c1'), r));
+    const D = core.execDashboard(data, { rep: 'all', reps: [M, R, G] });
+    assert.deepEqual([D.visits.count, D.visits.joint], [1, 1]);
+    assert.equal(core.homeVisitDays(visits, [M, R], '2026-12-02', 5).today, 1);
+  });
+  test('an event: its days and what stops it — a name, the days that happened (14 at most, 62 days back at most), someone who attended', () => {
+    const ok = core.eventCheck({ name: ' Dental Expo ', place: 'Hall 2', from: '2026-12-01', to: '2026-12-03', attendees: [G, M, M] }, '2026-12-03');
+    assert.deepEqual([ok.errors, ok.days, ok.name, ok.place, ok.attendees], [[], ['2026-12-01', '2026-12-02', '2026-12-03'], 'Dental Expo', 'Hall 2', [G, M]]);
+    const kinds = d => core.eventCheck(d, '2026-12-03').errors.map(e => e.kind);
+    assert.deepEqual(kinds({ name: '', from: '2026-12-01', to: '2026-12-01', attendees: [G] }), ['name-missing']);
+    assert.deepEqual(kinds({ name: 'E', from: '2026-12-02', to: '2026-12-01', attendees: [G] }), ['to-before-from']);
+    assert.deepEqual(kinds({ name: 'E', from: '2026-12-03', to: '2026-12-04', attendees: [G] }), ['to-future']);
+    assert.deepEqual(kinds({ name: 'E', from: '2026-09-01', to: '2026-09-02', attendees: [G] }), ['from-too-old']);
+    assert.deepEqual(kinds({ name: 'E', from: '2026-11-15', to: '2026-12-01', attendees: [G] }), ['too-long']);
+    assert.deepEqual(kinds({ name: 'E', from: '2026-12-01', to: '2026-12-01', attendees: [] }), ['nobody']);
+    assert.deepEqual(kinds({ name: 'E', from: '', to: 'x', attendees: [G] }), ['from-missing', 'to-missing']);
+  });
+  test('an event\'s visits: one field visit per day under one eventId, named as an event (English and Arabic)', () => {
+    const recs = core.eventVisits({ eventId: 'e1', name: 'Dental Expo', place: 'Hall 2', days: ['2026-12-01', '2026-12-02'], clinicId: null, rep: G, withReps: [M, G, R], notes: 'n', ts: 10 });
+    assert.equal(recs.length, 2);
+    assert.deepEqual(recs.map(r => [r.id, r.date, r.kind, r.eventId, r.rep, r.withRep, r.withReps.join('+'), r.clinicId, r.orderTotal, r.event.day, r.event.days, r.ts]),
+      [['e1-1', '2026-12-01', 'event', 'e1', G, M, M + '+' + R, null, 0, 1, 2, 10], ['e1-2', '2026-12-02', 'event', 'e1', G, M, M + '+' + R, null, 0, 2, 2, 11]]);
+    assert.ok(recs.every(r => core.isFieldVisit(r) && core.isEventVisit(r)));
+    assert.equal(core.visitLabel(recs[1], ''), 'Event: Dental Expo · day 2 of 2');
+    assert.equal(core.visitLabel(recs[1], 'Harbor', true), 'إيڤنت: Dental Expo · اليوم 2 من 2 · Harbor');
+    assert.equal(core.visitLabel({ clinicId: 'c1' }, 'Harbor'), 'Harbor');                         // an ordinary visit: its clinic
+  });
+  test('each day counts as a visit for everyone who attended — and a general event is no clinic in any clinic count', () => {
+    const clinics = [{ id: 'c1', name: 'Harbor', rep: M, cls: 'A' }];
+    const recs = core.eventVisits({ eventId: 'e1', name: 'Expo', days: ['2026-12-01', '2026-12-02', '2026-12-03'], clinicId: null, rep: G, withReps: [M], ts: 1 });
+    const data = { today: '2026-12-03', clinics, visits: recs, erpSales: { periods: [] }, targets: {}, events: [], dayPlans: {} };
+    [G, M].forEach(r => assert.equal(((core.kpiScorecard(data, { rep: r, from: '2026-12-01', to: '2026-12-03' }).items.find(x => x.key === 'visits') || {}).n || {}).count, 3, r));
+    assert.equal(core.execDashboard(data, { rep: 'all', reps: [M, G] }).visits.count, 3);
+    // no phantom clinic: the reconciliation lists no clinic visited without an invoice, the coach no clinic "visited 3+ times"
+    const rec = core.reconcileErp({ rows: [], clinics, visits: recs, from: '2026-12-01', to: '2026-12-03' });
+    assert.ok(rec.perRep.every(p => (p.visitedNoInvoice || []).length === 0), JSON.stringify(rec.perRep.map(p => p.visitedNoInvoice)));
+    const ins = core.coachInsights({ from: '2026-12-01', to: '2026-12-03', today: '2026-12-03', repFilter: G, visits: recs, clinics, targets: {}, dayPlans: {} });
+    assert.ok(!ins.some(i => i.key === 'stuck'), JSON.stringify(ins.map(i => i.key)));
+    // two events on one day are two visits (never collapsed as a double-save)
+    const two = core.eventVisits({ eventId: 'e2', name: 'Talk', days: ['2026-12-01'], clinicId: null, rep: G, ts: 5 }).concat(recs.slice(0, 1));
+    assert.equal(core.dedupeVisits(two).unique.length, 2);
+  });
+});

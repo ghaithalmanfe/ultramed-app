@@ -12,7 +12,7 @@ function renderLogHistory(){
     return `<div class="card" style="padding:10px 14px;">
       <div class="row-between">
         <div>
-          <div class="clinic-name" style="font-size:13.5px;">${v.callOnly?(CHANNEL_LABELS[v.channel]||'📞')+' ':''}${v.orderOnly?'🛒 ':''}${esc(clinicNameOf(v.clinicId))}</div>
+          <div class="clinic-name" style="font-size:13.5px;">${v.callOnly?(CHANNEL_LABELS[v.channel]||'📞')+' ':''}${v.orderOnly?'🛒 ':''}<span dir="auto">${esc(clinicNameOf(v.clinicId, v))}</span></div>
           <div class="clinic-sub">${fmtDate(v.date)} · ${esc(v.rep)}${jointTag(v)}${v.orderTaken?' · '+money(v.orderTotal):''}${rxShortHTML(v)}</div>
         </div>
         ${canEditVisit(v)?`<button class="chip small" onclick="openEditVisit('${jsArg(v.id)}')">${I('pencil')}</button>`:''}
@@ -44,7 +44,7 @@ function prepLogView(qClinicId){
   } else {
     wrap.style.display = 'none';
   }
-  jointRep = null;
+  jointReps = [];
   renderJointChips();
   selectedClinicId = qClinicId || null;
   selectedDoctorIds = [];
@@ -80,7 +80,7 @@ function prepLogView(qClinicId){
 }
 function setLogAsRep(r){
   logAsRep = r;
-  if(jointRep===r) jointRep = null;
+  jointReps = jointReps.filter(x => x !== r);   // the one logging is not her own colleague
   renderClinicSelect();
   document.getElementById('logAsChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on', c.textContent===r));
   renderJointChips();
@@ -93,10 +93,134 @@ function renderJointChips(){
   if(!el) return;
   const options = jointPeople().filter(r=>r!==logAsRep);
   if(wrap) wrap.style.display = options.length ? 'block' : 'none';
-  el.innerHTML = `<div class="chip small ${!jointRep?'on':''}" onclick="setJointRep(null)">Solo</div>`
-    + options.map(r=>`<div class="chip small ${jointRep===r?'on':''}" onclick="setJointRep('${jsArg(r)}')">🤝 ${esc(r)}</div>`).join('');
+  jointReps = jointReps.filter(r => options.includes(r));
+  el.innerHTML = `<div class="chip small ${!jointReps.length?'on':''}" role="checkbox" aria-checked="${!jointReps.length}" onclick="setJointRep(null)">Solo</div>`
+    + options.map(r=>`<div class="chip small ${jointReps.includes(r)?'on':''}" role="checkbox" aria-checked="${jointReps.includes(r)}" onclick="setJointRep('${jsArg(r)}')">🤝 ${esc(r)}</div>`).join('');
 }
-function setJointRep(r){ jointRep = r; renderJointChips(); lvPaint(); }
+// "Solo" clears the colleagues; a colleague's chip adds or takes off that person (v132: as many as were there)
+function setJointRep(r){
+  if(r == null) jointReps = [];
+  else { const i = jointReps.indexOf(r); if(i >= 0) jointReps.splice(i, 1); else jointReps.push(r); }
+  renderJointChips(); lvPaint();
+}
+// ---- AN EVENT (v132, the owner's request of 3 Dec) ----
+// A visit that is not at a clinic: a conference, an exhibition, an open day — over one day or several. Each day is
+// one field visit (his rule: every day counts as a visit), saved as its own visit record under one eventId
+// (UMCore.eventVisits), so every count of field visits — the KPI's visits a day, the home, the week, the e-mail —
+// takes it as it is. Optional: the clinic it was held with (its last visit moves to the event's last day). The days
+// are those that happened (the last one today at the latest, at most 14, from at most 62 days back: eventCheck).
+// Who attended: a rep always herself; the supervisor picks (himself first when he was there) — the first is the one
+// it is logged under, the others are on it as on a joint visit.
+let _evt = { people: [], clinicId: null, busy: false };
+function openEventLog(){
+  const me = currentUser.name, t = todayStr();
+  _evt = { people: [me], clinicId: null, busy: false };
+  showModal(`
+    <h3 style="margin-top:0;" data-ic="calendar">Log an event</h3>
+    <p style="color:var(--muted); font-size:13px; margin-top:-6px;">A conference, an exhibition or another event instead of a clinic. Each day of it counts as one field visit for everyone who attended.</p>
+    <label for="evtName">Event name</label>
+    <input type="text" id="evtName" dir="auto" maxlength="120" placeholder="e.g. a dental congress or exhibition">
+    <label for="evtPlace">Place <span class="lv-soft">(optional)</span></label>
+    <input type="text" id="evtPlace" dir="auto" maxlength="120" placeholder="Hotel, hall, city…">
+    <div class="evt-dates">
+      <div><label for="evtFrom">First day</label><input type="date" id="evtFrom" value="${esc(t)}" max="${esc(t)}" oninput="evtDaysNote()"></div>
+      <div><label for="evtTo">Last day</label><input type="date" id="evtTo" value="${esc(t)}" max="${esc(t)}" oninput="evtDaysNote()"></div>
+    </div>
+    <div class="ap-note" id="evtDays"></div>
+    <label>Who attended</label>
+    <div class="chip-row" id="evtPeople"></div>
+    <label for="evtClinicSearch">Held with a clinic? <span class="lv-soft">(optional)</span></label>
+    <input type="text" id="evtClinicSearch" placeholder="Search clinics..." oninput="renderEvtClinics()" style="margin-bottom:8px;">
+    <div id="evtClinicPick"></div>
+    <label for="evtNotes">Notes</label>
+    <textarea id="evtNotes" dir="auto" placeholder="What happened at the event, who you met, what to follow up…"></textarea>
+    <button class="btn" id="evtSave" onclick="saveEventLog()">Save event</button>
+  `);
+  renderEvtPeople(); renderEvtClinics(); evtDaysNote();
+}
+function evtPeopleOptions(){ return currentUser.role === 'supervisor' ? jointPeople() : [currentUser.name].concat(jointPeople().filter(r => r !== currentUser.name)); }
+function renderEvtPeople(){
+  const el = document.getElementById('evtPeople'); if(!el) return;
+  const me = currentUser.name, mine = currentUser.role !== 'supervisor';
+  el.innerHTML = evtPeopleOptions().map(r => { const on = _evt.people.includes(r), lock = mine && r === me;
+    return `<div class="chip small ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}"${lock ? ' aria-disabled="true"' : ` onclick="evtTogglePerson('${jsArg(r)}')"`}>${r === me ? '' : '🤝 '}${esc(r)}</div>`; }).join('');
+}
+function evtTogglePerson(r){
+  if(currentUser.role !== 'supervisor' && r === currentUser.name) return;   // a rep logs the events she attended
+  const i = _evt.people.indexOf(r); if(i >= 0) _evt.people.splice(i, 1); else _evt.people.push(r);
+  renderEvtPeople(); evtDaysNote();
+}
+// "3 days — 3 field visits for each person who attended", or what is wrong with the dates, as they are typed
+function evtDaysNote(){
+  const el = document.getElementById('evtDays'); if(!el) return;
+  const ck = UMCore.eventCheck({ name: 'x', from: (document.getElementById('evtFrom') || {}).value, to: (document.getElementById('evtTo') || {}).value, attendees: ['x'] }, todayStr());
+  const e = ck.errors[0];
+  el.className = 'ap-note' + (e ? ' warn' : ' ok');
+  el.textContent = e ? evtErrText(e) : (ck.days.length === 1 ? '1 day — counts as 1 field visit for each person who attended' : `${ck.days.length} days — count as ${ck.days.length} field visits for each person who attended`);
+}
+function evtErrText(e){
+  return { 'name-missing': 'Enter the event name', 'from-missing': 'Pick the first day', 'to-missing': 'Pick the last day', 'to-before-from': 'The last day is before the first day',
+    'to-future': 'Log the days that have happened — the last day is today at the latest', 'from-too-old': 'The first day is more than 62 days ago',
+    'too-long': 'An event is at most 14 days', 'nobody': 'Pick who attended' }[e.kind] || 'Check the event';
+}
+function renderEvtClinics(){
+  const el = document.getElementById('evtClinicPick'); if(!el) return;
+  if(_evt.clinicId){
+    const c = clinics.find(x => x.id === _evt.clinicId);
+    if(c){ el.innerHTML = `<div class="card pick-sel"><div class="row-between"><div style="display:flex; align-items:center; gap:11px; min-width:0;"><span class="cls cls-${clsKey(c.cls)}">${esc(c.cls||'-')}</span><div class="clinic-name" dir="auto">${esc(c.name)}</div></div>
+      <button class="del" onclick="_evt.clinicId=null; renderEvtClinics();" aria-label="Remove the clinic">&times;</button></div></div>`; return; }
+    _evt.clinicId = null;
+  }
+  const q = ((document.getElementById('evtClinicSearch') || {}).value || '').toLowerCase().trim();
+  if(!q){ el.innerHTML = `<div style="color:var(--muted); font-size:12.5px;">None — a general event. Type to find a clinic it was held with.</div>`; return; }
+  let pool = clinics.filter(c => c && c.cls !== 'Closed' && String(c.name || '').toLowerCase().includes(q));
+  if(currentUser.role !== 'supervisor') pool = pool.filter(c => c.rep === currentUser.name);
+  pool = pool.sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 8);
+  el.innerHTML = pool.length ? `<div class="lrows">` + pool.map(c => `
+    <div class="lrow clickable" role="button" tabindex="0" onclick="_evt.clinicId='${jsArg(c.id)}'; renderEvtClinics();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+      <span class="cls cls-${clsKey(c.cls)}">${esc(c.cls||'-')}</span>
+      <div class="lr-t"><div class="clinic-name" dir="auto">${esc(c.name)}</div><div class="clinic-sub">${esc(c.rep||'')}</div></div>
+      <svg class="svgi lr-go" aria-hidden="true"><use href="#i-chev"/></svg>
+    </div>`).join('') + `</div>` : `<div style="color:var(--muted); font-size:13px;">No clinic matches.</div>`;
+}
+async function saveEventLog(){
+  if(_evt.busy){ showToast('Already saving…'); return; }
+  const val = id => ((document.getElementById(id) || {}).value || '').trim();
+  const ck = UMCore.eventCheck({ name: val('evtName'), place: val('evtPlace'), from: val('evtFrom'), to: val('evtTo'), attendees: _evt.people }, todayStr());
+  if(ck.errors.length){
+    const e = ck.errors[0], f = { name: 'evtName', from: 'evtFrom', to: 'evtTo' }[e.field];
+    showToast('⚠️ ' + evtErrText(e)); if(f){ const x = document.getElementById(f); if(x) x.focus(); } return;
+  }
+  const me = currentUser.name, sup = currentUser.role === 'supervisor';
+  const rep = sup ? (ck.attendees.includes(me) ? me : ck.attendees.find(r => evtPeopleOptions().includes(r))) : me;
+  if(!rep || (!sup && !ck.attendees.includes(me))){ showToast('⚠️ Pick who attended'); return; }
+  const recs = UMCore.eventVisits({ eventId: uid(), name: ck.name, place: ck.place, days: ck.days, clinicId: _evt.clinicId, rep,
+    withReps: ck.attendees.filter(r => r !== rep), notes: val('evtNotes'), ts: Date.now() });
+  const c = _evt.clinicId ? clinics.find(x => x.id === _evt.clinicId) : null, last = recs[recs.length - 1].date;
+  const was = c ? c.lastVisit : null, moveLast = !!c && (!c.lastVisit || c.lastVisit < last);
+  _evt.busy = true; const btn = document.getElementById('evtSave'); if(btn){ btn.disabled = true; btn.textContent = trOf('Saving…') || 'Saving…'; }
+  try{
+    visits.push(...recs);
+    if(moveLast) c.lastVisit = last;                             // the clinic it was held with: seen on the event's last day
+    const [vs, cs] = await Promise.all([persistFor('visits'), moveLast ? persistTold('clinics') : Promise.resolve(null)]);
+    const vo = vs.outcome || {};
+    if(!(vs.ok || sentSince('visits', vs)) && (vo.denied || vo.tooLarge)){
+      // refused, or this month's visits too large: the event is in no list and never uploads — it comes off, the sheet keeps what was typed
+      const ids = new Set(recs.map(r => r.id)); visits = visits.filter(v => !(v && ids.has(v.id)));
+      const putBack = moveLast && c.lastVisit === last && !!(cs && cs.ok);   // its "last visit" was saved with the event that did not land
+      if(moveLast && c.lastVisit === last) c.lastVisit = was;
+      showToast(visitSaveMsg(vs, null), 9000);
+      renderAll();
+      if(putBack) persistTold('clinics');                          // …put back, in the background (its own notices say if that fails)
+      return;
+    }
+    closeModal();
+    saveToastAll([[vs, 'visits'], [cs, 'clinics']], recs.length === 1 ? 'Event logged — 1 day counted as a field visit' : `Event logged — ${recs.length} days counted as field visits`);
+    renderAll();
+  } finally {
+    _evt.busy = false; const b2 = document.getElementById('evtSave'); if(b2){ b2.disabled = false; b2.textContent = trOf('Save event') || 'Save event'; }
+  }
+}
 function renderClinicSelect(qClinicId){
   if(qClinicId!==undefined && qClinicId!==null) selectedClinicId = qClinicId;
   const q = (document.getElementById('clinicSearchLog').value||'').toLowerCase().trim();
@@ -516,7 +640,7 @@ function lvState(){
     hasItems: !!orderTaken && draftOrders.some(o => Object.keys(o.qty || {}).some(pid => (o.qty[pid] || 0) > 0 && selectedProducts.includes(pid))),
     reason: orderTaken ? '' : (noOrderReason || ''), reasonTyped: orderTaken || noOrderReason ? '' : val('noOrderOther'),
     follow: val('followUpDate'), notes: val('visitNotes'), photos: (typeof visitPhotos !== 'undefined' && visitPhotos ? visitPhotos.length : 0), mood: visitMood,
-    rep, joint: jointRep && jointRep !== rep ? jointRep : null };
+    rep, joint: jointReps.filter(x => x && x !== rep) };
 }
 // What saveVisitNow requires in the form's present state: the clinic (a new customer: its name), and who was met
 // (not asked for a new customer — no one is on file yet).
@@ -540,7 +664,7 @@ function lvPaint(){
     + row('order', 'cart', 'Order', s.order ? (s.hasItems ? `<span data-sum-total>${esc(s.total)}</span>` : '') : `<span>No order</span>${s.reason ? sep + `<span>${esc(s.reason)}</span>` : s.reasonTyped ? sep + `<span dir="auto">${esc(s.reasonTyped)}</span>` : ''}`)
     + row('follow', 'calendar', 'Next visit', when)
     + row('extras', 'camera', 'Notes & photos', extras)
-    + row('who', 'pencil', 'Logging as', `<span>${esc(s.rep || '')}</span>${s.joint ? sep + `<span>Joint with</span> <span>${esc(s.joint)}</span>` : ''}`);
+    + row('who', 'pencil', 'Logging as', `<span>${esc(s.rep || '')}</span>${s.joint.length ? sep + `<span>Joint with</span> ${names(s.joint, 3)}` : ''}`);
   const req = lvRequired(s), n = req.filter(r => r.ok).length, m = req.length;
   const bar = document.getElementById('lvProgBar'); if(bar) bar.style.width = (m ? Math.round(n / m * 100) : 0) + '%';
   const pt = document.getElementById('lvProgText'); if(pt){ const w = `${n} of ${m} required steps done`; if(pt.dataset.w !== w){ pt.dataset.w = w; pt.textContent = w; } pt.dataset.n = n; pt.dataset.m = m; }
@@ -611,7 +735,7 @@ async function saveVisitNow(gen, confirmed){
   // supervisor control, enforced here too so no stale screen can bypass it.
   // Marking a colleague as joint stays open to everyone: both were there.
   const rep = currentUser.role === 'supervisor' ? logAsRep : currentUser.name;
-  const joint = jointRep;
+  const joint = jointReps.filter(x => x && x !== rep);   // every colleague who was there (v132: several)
   if(currentUser.role === 'supervisor' && !logAsOptions().includes(rep)){ showToast('Choose which rep you are logging for'); return; }
   if(newClinicMode){
     // the new customer typed in step 1 and not saved yet ("Save customer" not tapped): the same path —
@@ -650,7 +774,7 @@ async function saveVisitNow(gen, confirmed){
     });
   }
   const allItems = savedOrders.flatMap(o=>o.items);
-  const visit = {id:uid(), clinicId, rep, withRep: (joint && joint!==rep) ? joint : null, date:todayStr(), ts:Date.now(), products: selectedProducts.slice(), orderTaken: savedOrders.length>0, orders: savedOrders, orderItems: allItems, orderGross: Math.round(grossTotal*100)/100, orderDiscount: Math.round(discountTotal*100)/100, orderTotal: Math.round(orderTotal*100)/100, doctorId: selectedDoctorIds[0]||null, doctorIds: selectedDoctorIds.slice(), nextFollowUp: followUp, notes: document.getElementById('visitNotes').value.trim(),
+  const visit = {id:uid(), clinicId, rep, withRep: joint[0] || null, ...(joint.length ? { withReps: joint.slice() } : {}), date:todayStr(), ts:Date.now(), products: selectedProducts.slice(), orderTaken: savedOrders.length>0, orders: savedOrders, orderItems: allItems, orderGross: Math.round(grossTotal*100)/100, orderDiscount: Math.round(discountTotal*100)/100, orderTotal: Math.round(orderTotal*100)/100, doctorId: selectedDoctorIds[0]||null, doctorIds: selectedDoctorIds.slice(), nextFollowUp: followUp, notes: document.getElementById('visitNotes').value.trim(),
     noOrderReason: (savedOrders.length===0) ? (noOrderReason || document.getElementById('noOrderOther').value.trim() || null) : null};
   const metNames = visitDoctorNames(clinicId, visit.doctorIds); if(metNames) visit.doctorNames = metNames; // v119: a lost doctor record can come back from its visits
   if(visitMood) visit.mood = visitMood;                // the doctor's satisfaction, as the rep read it (optional)

@@ -176,9 +176,68 @@
   // Phone calls (callOnly) and remote orders (orderOnly) are separate
   // activities and never inflate the visit count.
   function isFieldVisit(v){ return !!v && !v.orderOnly && !v.callOnly; }
-  // Everyone who was AT a visit counts it: the rep who logged it and the
-  // colleague on a joint visit both get credit in their own scorecard.
-  function repWasThere(v, repName){ return v.rep === repName || v.withRep === repName; }
+  // The colleagues on a joint visit beside the one who logged it (v132, the owner's request of 3 Dec: a joint visit
+  // can name several — withReps; withRep stays its first, for older app versions, and is all an older record has).
+  // An older app version that changed the colleague knows withRep only: when withRep is no longer the first of
+  // withReps (changed, or removed), its choice stands and the list is not read.
+  function visitWith(v){
+    if(!v) return [];
+    var out = [], add = function(r){ r = r == null ? '' : String(r); if(r && r !== v.rep && out.indexOf(r) < 0) out.push(r); };
+    var w = Array.isArray(v.withReps) ? v.withReps.filter(function(r){ return r != null && r !== ''; }) : [];
+    if(w.length && String(v.withRep || '') !== String(w[0])) w = [];
+    w.forEach(add); add(v.withRep);
+    return out;
+  }
+  // Everyone who was AT a visit counts it: the rep who logged it and every
+  // colleague on a joint visit get credit in their own scorecard.
+  function repWasThere(v, repName){ return !!v && repName != null && repName !== '' && (v.rep === repName || visitWith(v).indexOf(repName) >= 0); }
+  // An event (v132): a visit that is not at a clinic — a conference, an exhibition — logged as one field visit per day
+  // (the owner's rule of 3 Dec: each day counts as a visit), under one eventId; clinicId is its partner clinic or null.
+  function isEventVisit(v){ return !!v && v.kind === 'event'; }
+  // What a listed visit adds to its row only when it has it (v132): every colleague when more than one, an event's own
+  // label in Arabic — so a row of an ordinary visit keeps exactly the shape it had.
+  function visitRowExtras(v, clinicName){
+    var w = visitWith(v), out = {};
+    if(w.length > 1) out.withReps = w;
+    if(isEventVisit(v)){ out.event = true; out.clinicAr = visitLabel(v, clinicName || '', true); }
+    return out;
+  }
+  // Where a visit was, in words: its clinic's name, or the event's ("Event: <name> · day 2 of 3", then its partner clinic).
+  function visitLabel(v, clinicName, ar){
+    if(!isEventVisit(v)) return clinicName;
+    var e = v.event || {}, n = String(e.name || '').trim(), days = Number(e.days) || 1, day = Number(e.day) || 1;
+    return (ar ? 'إيڤنت: ' : 'Event: ') + (n || (ar ? 'بلا اسم' : 'no name')) + (days > 1 ? (ar ? ' · اليوم ' + day + ' من ' + days : ' · day ' + day + ' of ' + days) : '') + (clinicName ? ' · ' + clinicName : '');
+  }
+  // The event's days and what stops it being saved: a name, its first and last day (the last one today at the latest —
+  // the days that happened —, at most 14 days, from at most 62 days back) and someone who attended.
+  var EVENT_MAX_DAYS = 14, EVENT_BACK_DAYS = 62;
+  function eventCheck(d, today){
+    d = d || {};
+    var errors = [], name = String(d.name || '').trim(), from = String(d.from || ''), to = String(d.to || ''), re = /^\d{4}-\d{2}-\d{2}$/, days = [];
+    if(!name) errors.push({ field: 'name', kind: 'name-missing' });
+    if(!re.test(from)) errors.push({ field: 'from', kind: 'from-missing' });
+    if(!re.test(to)) errors.push({ field: 'to', kind: 'to-missing' });
+    if(re.test(from) && re.test(to)){
+      if(to < from) errors.push({ field: 'to', kind: 'to-before-from' });
+      else if(to > today) errors.push({ field: 'to', kind: 'to-future' });
+      else if(from < addDaysStr(today, -EVENT_BACK_DAYS)) errors.push({ field: 'from', kind: 'from-too-old' });
+      else { for(var x = from; x <= to && days.length <= EVENT_MAX_DAYS; x = addDaysStr(x, 1)) days.push(x); if(days.length > EVENT_MAX_DAYS) errors.push({ field: 'to', kind: 'too-long' }); }
+    }
+    var people = Array.isArray(d.attendees) ? d.attendees.filter(function(r, i, a){ return r && a.indexOf(r) === i; }) : [];
+    if(!people.length) errors.push({ field: 'attendees', kind: 'nobody' });
+    return { errors: errors, days: errors.length ? [] : days, name: name, place: String(d.place || '').trim(), attendees: people };
+  }
+  // The event's visits: one field visit per day, each a whole visit record (no order, no doctor, no follow-up).
+  function eventVisits(o){
+    var w = (o.withReps || []).filter(function(r, i, a){ return r && r !== o.rep && a.indexOf(r) === i; }), days = o.days || [];
+    return days.map(function(day, i){
+      return { id: o.eventId + '-' + (i + 1), kind: 'event', eventId: o.eventId,
+        event: { name: o.name, place: o.place || '', from: days[0], to: days[days.length - 1], day: i + 1, days: days.length },
+        clinicId: o.clinicId || null, rep: o.rep, withRep: w[0] || null, withReps: w.slice(), date: day, ts: (o.ts || 0) + i,
+        products: [], orderTaken: false, orders: [], orderItems: [], orderGross: 0, orderDiscount: 0, orderTotal: 0,
+        doctorId: null, doctorIds: [], nextFollowUp: null, notes: o.notes || '', noOrderReason: '' };
+    });
+  }
 
   function computeScoreForVisits(repName, visitList, clinics){
     // Money and orders belong to the lead rep only, so a joint visit's sale is
@@ -253,7 +312,7 @@
         planned.push({ rep, clinicId: entry.id, note: entry.note || '' });
       });
     });
-    const visits = (data.visits || []).filter(v => v.date === dateStr && (wantRep(v.rep) || wantRep(v.withRep)));
+    const visits = (data.visits || []).filter(v => v.date === dateStr && (wantRep(v.rep) || visitWith(v).some(wantRep)));
     const followUps = (data.clinics || []).filter(c =>
       c.nextFollowUp === dateStr && c.cls !== 'Closed' && wantRep(c.rep));
     const tasks = (data.tasks || []).filter(t =>
@@ -340,7 +399,7 @@
     (visits || []).forEach(v => {
       if(!v || !isFieldVisit(v)) return;
       visited.add(v.date + '|' + v.rep + '|' + v.clinicId);
-      if(v.withRep) visited.add(v.date + '|' + v.withRep + '|' + v.clinicId);
+      visitWith(v).forEach(function(r){ visited.add(v.date + '|' + r + '|' + v.clinicId); });   // every colleague on a joint visit
     });
     return visited;
   }
@@ -533,6 +592,7 @@
     // 7. Clinics visited again and again with nothing to show for it.
     const byClinic = Object.create(null);
     field.forEach(v => {
+      if(!v.clinicId || isEventVisit(v)) return;                    // an event's days are not visits to a clinic (v132)
       const b = byClinic[v.clinicId] || (byClinic[v.clinicId] = { n: 0, orders: 0 });
       b.n++; if(v.orderTaken) b.orders++;
     });
@@ -547,7 +607,7 @@
     // 8. All the eggs in one basket.
     if(s.revenue > 0){
       const revByClinic = Object.create(null);
-      vis.forEach(v => { revByClinic[v.clinicId] = (revByClinic[v.clinicId] || 0) + (v.orderTotal || 0); });
+      vis.forEach(v => { if(v.clinicId) revByClinic[v.clinicId] = (revByClinic[v.clinicId] || 0) + (v.orderTotal || 0); });
       const ids = Object.keys(revByClinic).sort((a, b) => revByClinic[b] - revByClinic[a]);
       const share = Math.round(revByClinic[ids[0]] / s.revenue * 100);
       if(share >= 60 && ids.length > 1){
@@ -2991,7 +3051,7 @@
       var mine = vis.filter(function(v){ return repWasThere(v, rep); }), led = mine.filter(function(v){ return v.rep === rep; });
       var field = mine.filter(isFieldVisit);
       var docs = {}, prods = {}, clin = {}, cdays = {};
-      field.forEach(function(v){ clin[v.clinicId] = 1; cdays[v.clinicId + '|' + v.date] = 1; (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ docs[v.clinicId + '|' + id] = 1; }); (v.products || []).forEach(function(p){ prods[p] = 1; }); });
+      field.forEach(function(v){ if(v.clinicId) clin[v.clinicId] = 1; cdays[v.clinicId + '|' + v.date] = 1; (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ docs[v.clinicId + '|' + id] = 1; }); (v.products || []).forEach(function(p){ prods[p] = 1; }); });
       var aAll = clinics.filter(function(c){ return c.rep === rep && c.cls === 'A'; });
       var aSeen = aAll.filter(function(c){ return visM.some(function(v){ return v.clinicId === c.id && repWasThere(v, rep); }); });
       var t = targetOf(data, rep, to.slice(0, 7));
@@ -3007,7 +3067,7 @@
         paceRule: t.revenue > 0 && ach.basis === 'erp' && ach.asOf ? (function(w){ var P = paceOf(ach.amount, t.revenue, w.done, w.total); return P ? { state: P.state, pct: P.pct, done: w.done, total: w.total, asOf: ach.asOf } : null; })(monthWorkdays(to.slice(0, 7), ach.asOf)) : null,
         fieldVisits: Object.keys(cdays).length, logged: led.filter(isFieldVisit).length, calls: mine.filter(function(v){ return v.callOnly; }).length,
         phoneOrders: mine.filter(function(v){ return v.orderOnly; }).length,
-        joint: field.filter(function(v){ return v.withRep; }).length,
+        joint: field.filter(function(v){ return visitWith(v).length > 0; }).length,
         clinics: Object.keys(clin).length, doctorsMet: Object.keys(docs).length, productsPresented: Object.keys(prods).length,
         followUps: led.filter(function(v){ return v.nextFollowUp; }).length,
         orders: led.filter(function(v){ return v.orderTaken; }).length,
@@ -3128,7 +3188,7 @@
     // team field counts are DISTINCT: a clinic on a day, a doctor, a clinic, a product — once each
     var tDays = {}, tClin = {}, tDocs = {}, tProds = {}, tFu = {};
     vis.forEach(function(v){ if(!isFieldVisit(v) || !reps.some(function(r){ return repWasThere(v, r); })) return;
-      tDays[v.clinicId + '|' + v.date] = 1; tClin[v.clinicId] = 1; (v.products || []).forEach(function(pid){ tProds[pid] = 1; });
+      tDays[v.clinicId + '|' + v.date] = 1; if(v.clinicId) tClin[v.clinicId] = 1; (v.products || []).forEach(function(pid){ tProds[pid] = 1; });
       (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ tDocs[v.clinicId + '|' + id] = 1; });
       if(v.nextFollowUp && reps.indexOf(v.rep) >= 0) tFu[v.clinicId] = 1; });
     team.fieldVisits = Object.keys(tDays).length; team.clinics = Object.keys(tClin).length; team.doctorsMet = Object.keys(tDocs).length;
@@ -3254,9 +3314,9 @@
       prevMonth: { from: pmStart, to: pmEnd, covered: pmCov }, prev2: { from: p2From, to: p2To },
       wins: winsR,
       visits: vis.slice().sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function(v){
-        return { date: v.date, rep: v.rep, withRep: v.withRep || null, clinic: (byId[v.clinicId] || {}).name || '—', type: v.callOnly ? 'call' : v.orderOnly ? 'phone order' : 'visit',
+        return Object.assign({ date: v.date, rep: v.rep, withRep: visitWith(v)[0] || null, clinic: visitLabel(v, (byId[v.clinicId] || {}).name || '') || '—', type: v.callOnly ? 'call' : v.orderOnly ? 'phone order' : 'visit',
           doctors: (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).map(function(id){ var c = byId[v.clinicId]; var d = c && (c.doctors || []).find(function(x){ return x.id === id; }); return d ? d.name : null; }).filter(Boolean),
-          products: (v.products || []).length, order: v.orderTaken ? rnd(v.orderTotal || 0) : 0, followUp: v.nextFollowUp || null }; })
+          products: (v.products || []).length, order: v.orderTaken ? rnd(v.orderTotal || 0) : 0, followUp: v.nextFollowUp || null }, visitRowExtras(v, (byId[v.clinicId] || {}).name || '')); })
     };
   }
   // One rep's DSR target for a month: the live target when it belongs to that
@@ -3585,7 +3645,7 @@
     var brandsWeek = (W.brands || []).filter(function(b){ return b.week > 0 && !NON_PRODUCT_RE.test(b.brand); });
     var sold = W.salesCovered && folded.length ? { items: folded.slice(0, 5), more: Math.max(0, folded.length - 5), topBrand: brandsWeek[0] ? { brand: bn(brandsWeek[0].brand), week: brandsWeek[0].week } : null, total: W.team.week } : null;
     // ---- the field, the month, next week
-    var joint = (W.visits || []).filter(function(v){ return v.withRep && v.type === 'visit'; }).map(function(v){ return { reps: [v.rep, v.withRep], clinic: v.clinic, date: v.date }; });
+    var joint = (W.visits || []).filter(function(v){ return (v.withReps || (v.withRep ? [v.withRep] : [])).length && v.type === 'visit'; }).map(function(v){ return { reps: [v.rep].concat(v.withReps || (v.withRep ? [v.withRep] : [])), clinic: v.clinic, date: v.date }; });
     var orders = reps.reduce(function(a, r){ return { n: a.n + ((P[r] || {}).orders || 0), value: a.value + ((P[r] || {}).orderValue || 0) }; }, { n: 0, value: 0 });
     var field = W.team && W.team.fieldVisits ? { visits: W.team.fieldVisits, clinics: W.team.clinics, doctors: W.team.doctorsMet, products: W.team.productsPresented, followUpClinics: W.team.followUpClinics, joint: joint, orders: orders } : null;
     var monthQ = withT.filter(function(r){ return P[r].pct >= 1 || (wdays >= 6 && !!P[r].paceRule && P[r].paceRule.state === 'ahead'); });   // (the one pace rule, as above)
@@ -4514,7 +4574,7 @@
         conversion: mine.length ? Math.round(w / mine.length * 100) : null, orders: o.length, ordersValue: xdR2(sum(o, function(v){ return v.orderTotal; })) };
     });
     var withOrder = led.filter(function(v){ return v.orderTaken; }).length;
-    var visits = { count: field.length, led: led.length, joint: field.filter(function(v){ return v.withRep && inP(v.rep) && inP(v.withRep); }).length };
+    var visits = { count: field.length, led: led.length, joint: field.filter(function(v){ return inP(v.rep) && visitWith(v).some(inP); }).length };
     var orders = { count: ord.length, value: xdR2(sum(ord, function(v){ return v.orderTotal; })), phone: ord.filter(function(v){ return v.orderOnly; }).length };
     var conversion = { visits: led.length, withOrder: withOrder, pct: led.length ? Math.round(withOrder / led.length * 100) : null };
     // follow-ups outstanding now (not tied to the month): the Today screen's Due list
@@ -4748,7 +4808,7 @@
     var P = people || [], inP = function(r){ return !!r && P.indexOf(r) >= 0; }, want = n || 10, days = [];
     for(var d = today; days.length < want && d > addDaysStr(today, -70); d = addDaysStr(d, -1)) if(d === today || isWorkday(d)) days.unshift(d);
     var wk = addDaysStr(today, -7), count = Object.create(null); days.concat([wk]).forEach(function(x){ count[x] = 0; });
-    (visits || []).forEach(function(v){ if(v && Object.prototype.hasOwnProperty.call(count, v.date) && isFieldVisit(v) && (inP(v.rep) || inP(v.withRep))) count[v.date]++; });
+    (visits || []).forEach(function(v){ if(v && Object.prototype.hasOwnProperty.call(count, v.date) && isFieldVisit(v) && (inP(v.rep) || visitWith(v).some(inP))) count[v.date]++; });
     return { days: days.map(function(x){ return { date: x, count: count[x] }; }), today: count[today], weekAgo: count[wk], weekAgoDate: wk };
   }
   // The month-end forecast as it stood on each day of the lines: the invoiced sales from day 1 to that day ÷ the working
@@ -4894,14 +4954,14 @@
       b.dueToday = mine.filter(function(c){ return followStatus(c.nextFollowUp, today) === 'today'; }).map(function(c){ return { name: c.name }; });
       b.missed = missedPlans(data.dayPlans, data.visits, today, { daysBack: 14 }).filter(function(x){ return x.rep === rep; }).map(function(x){ return { name: clinicName(x.clinicId), date: x.date }; });
       b.tasks = (data.tasks || []).filter(function(t){ return t.rep === rep && !t.done && t.dueDate && t.dueDate <= today; }).map(function(t){ return { text: t.text, date: t.dueDate }; });
-      var tv = visitsToday.filter(function(v){ return v.rep === rep || v.withRep === rep; });
+      var tv = visitsToday.filter(function(v){ return repWasThere(v, rep); });
       var field = dedupeVisits(tv.filter(isFieldVisit)).unique;
       var led = tv.filter(function(v){ return v.rep === rep; });
       b.today = {
         visits: field.length, calls: led.filter(function(v){ return v.callOnly; }).length, phoneOrders: led.filter(function(v){ return v.orderOnly; }).length,
         orders: led.filter(function(v){ return v.orderTaken; }).length, sales: Math.round(led.reduce(function(s, v){ return s + (v.orderTotal || 0); }, 0) * 100) / 100,
         contacts: field.reduce(function(s, v){ return s + contactCount(v); }, 0),
-        clinics: field.map(function(v){ return clinicName(v.clinicId) + (v.orderTaken ? ' (' + money(v.orderTotal) + ')' : ''); }),
+        clinics: field.map(function(v){ return visitLabel(v, v.clinicId ? clinicName(v.clinicId) : '', true) + (v.orderTaken ? ' (' + money(v.orderTotal) + ')' : ''); }),
         reasons: led.filter(function(v){ return !v.orderTaken && v.noOrderReason; }).map(function(v){ return v.noOrderReason; }),
         followUps: led.filter(function(v){ return v.nextFollowUp; }).map(function(v){ return clinicName(v.clinicId) + ' → ' + fmtDate(v.nextFollowUp); }),
       };
@@ -5570,9 +5630,9 @@
     dedupeVisits(visits).unique.forEach(function(v){
       var k = byId[v.clinicId];
       visitRxLines(v).forEach(function(l, i){
-        rows.push({ source: 'visit', id: v.id + ':' + i, visitId: v.id == null ? null : v.id, date: String(v.date || ''),
+        rows.push(Object.assign({ source: 'visit', id: v.id + ':' + i, visitId: v.id == null ? null : v.id, date: String(v.date || ''),
           clinicId: k.c.id, doctorId: l.doctorId, listed: l.doctorId != null && !!k.onFile[l.doctorId],
-          type: l.type, name: l.name, qty: l.qty, rep: v.rep ? String(v.rep) : '', withRep: v.withRep || null });
+          type: l.type, name: l.name, qty: l.qty, rep: v.rep ? String(v.rep) : '', withRep: visitWith(v)[0] || null }, visitWith(v).length > 1 ? { withReps: visitWith(v) } : {}));
       });
     });
     return rows;
@@ -5818,7 +5878,7 @@
     var seen = {}, unique = [], dup = 0;
     (visits || []).forEach(function(v){
       var key = [v.date, v.rep, v.clinicId, v.callOnly ? 1 : 0, v.orderTotal || 0,
-        (v.notes || ''), (v.orders || []).length, rxSig(visitRxLines(v))].join('|');
+        (v.notes || ''), (v.orders || []).length, rxSig(visitRxLines(v))].join('|') + (v.eventId ? '|e:' + v.eventId : '');   // (v132: an event's day)
       if(seen[key]){ dup++; return; }
       seen[key] = 1; unique.push(v);
     });
@@ -5911,7 +5971,7 @@
     // never a value leaked into every object
     var reps = Object.create(null);
     rows.forEach(function(r){ var rep = attr(r); if(rep) reps[rep] = 1; });
-    dd.unique.forEach(function(v){ if(v.rep) reps[v.rep] = 1; if(v.withRep) reps[v.withRep] = 1; });
+    dd.unique.forEach(function(v){ if(v.rep) reps[v.rep] = 1; visitWith(v).forEach(function(r){ reps[r] = 1; }); });
     var unmatchedSet = Object.create(null);
     Object.keys(reps).sort().forEach(function(rep){
       var erpRows = rows.filter(function(r){ return attr(r) === rep; });
@@ -5926,6 +5986,7 @@
       });
       var visitsByClinic = Object.create(null);
       appVisits.forEach(function(v){
+        if(!v.clinicId) return;                                     // a general event (v132) is at no clinic
         var c = visitsByClinic[v.clinicId] || (visitsByClinic[v.clinicId] = { visits: 0, orders: 0, logged: 0 });
         c.visits++; if(v.orderTaken){ c.orders++; c.logged += v.orderTotal || 0; }
       });
@@ -7279,7 +7340,7 @@
     var wantRep = function(r){ return opts.repFilter === 'all' || r === opts.repFilter; };
     var pool = (opts.clinics || []).filter(function(c){ return c.cls !== 'Closed' && wantRep(c.rep); });
     var inWindow = filterVisitsByRange(opts.visits, opts.from, opts.to)
-      .filter(function(v){ return wantRep(v.rep) || wantRep(v.withRep); });
+      .filter(function(v){ return wantRep(v.rep) || visitWith(v).some(wantRep); });
     // Coverage means a real FIELD visit — a phone call or a remote order does
     // NOT cover a clinic, consistent with the visit count everywhere else.
     var vis = inWindow.filter(isFieldVisit);
@@ -7309,9 +7370,9 @@
         contacts: list.reduce(function(s, v){ return s + contactCount(v); }, 0),
         nextFollowUp: c.nextFollowUp || null,
         detail: list.map(function(v){
-          return { date: v.date, rep: v.rep, withRep: v.withRep || null, callOnly: !!v.callOnly,
+          return Object.assign({ date: v.date, rep: v.rep, withRep: visitWith(v)[0] || null, callOnly: !!v.callOnly,
             orderTaken: !!v.orderTaken, orderTotal: v.orderTotal || 0,
-            doctorIds: (v.doctorIds || []).slice(), notes: v.notes || '', noOrderReason: v.noOrderReason || '' };
+            doctorIds: (v.doctorIds || []).slice(), notes: v.notes || '', noOrderReason: v.noOrderReason || '' }, visitRowExtras(v, c.name));
         }),
       };
     }).sort(function(a, b){ return b.revenue - a.revenue || b.visits - a.visits; });
@@ -8125,7 +8186,7 @@
     c.clinics.forEach(function(x){ if(x && x.cls !== 'Closed' && followStatus(x.nextFollowUp, c.today) === 'overdue') overdue[(x.rep || '') + '|' + x.id] = 1; });
     c.visits.forEach(function(v){
       if(!v || !isFieldVisit(v) || !v.date || v.date > c.today) return;
-      [v.rep, v.withRep].forEach(function(r){ if(!r) return; var k = r + '|' + v.clinicId; if(!later[k] || v.date > later[k]) later[k] = v.date; });
+      [v.rep].concat(visitWith(v)).forEach(function(r){ if(!r) return; var k = r + '|' + v.clinicId; if(!later[k] || v.date > later[k]) later[k] = v.date; });
     });
     missedPlans(c.dayPlans, c.visits, c.today, { daysBack: ALERT_PLAN_DAYS }).forEach(function(m){
       if(!c.sup && m.rep !== c.user.name) return;
@@ -8177,7 +8238,7 @@
     var hh = String(c.S.noActivityHour).padStart(2, '0') + ':00', out = [];
     c.reps.forEach(function(rep){
       if(rep === c.user.name) return;   // his own day is in front of him
-      var mine = c.visits.filter(function(v){ return v && v.date === c.today && (v.rep === rep || v.withRep === rep); });
+      var mine = c.visits.filter(function(v){ return v && v.date === c.today && repWasThere(v, rep); });
       if(mine.some(isFieldVisit)) return;
       var calls = mine.filter(function(v){ return v.callOnly && v.rep === rep; }).length;
       var phone = mine.filter(function(v){ return v.orderOnly && v.rep === rep; }).length;
@@ -8312,14 +8373,14 @@
   var ALERT_PHOTO_DAYS = 14;
   function alertPhotoLine(c, p){
     return { visitId: p.visitId, ref: 'v:' + p.visitId, clinicId: p.clinicId != null ? p.clinicId : null,
-      text: (p.label || '—') + ' · ' + c.fd(p.date) + (c.sup && p.rep ? ' · ' + c.nms([p.rep].concat(p.withRep ? [p.withRep] : [])) : '') };
+      text: (p.label || '—') + ' · ' + c.fd(p.date) + (c.sup && p.rep ? ' · ' + c.nms([p.rep].concat(p.withReps || (p.withRep ? [p.withRep] : []))) : '') };
   }
   function alertSync(c){
     var d = c.device, out = [], mins = c.S.outboxMinutes * 60000, horizon = c.now - ALERT_PHOTO_DAYS * 86400000;
     var memKeys = (Array.isArray(d.memOnly) ? d.memOnly : []).filter(function(k){ return typeof k === 'string' && k; });
     var bar = (Array.isArray(d.memBar) ? d.memBar : []).filter(function(l){ return typeof l === 'string' && l; });
     // a rep: her own visits (or one she was on) — the app gives those only; said again here
-    var photos = (Array.isArray(d.photos) ? d.photos : []).filter(function(p){ return p && p.visitId != null && (c.sup || p.rep === c.user.name || p.withRep === c.user.name); });
+    var photos = (Array.isArray(d.photos) ? d.photos : []).filter(function(p){ return p && p.visitId != null && (c.sup || p.rep === c.user.name || (p.withReps || (p.withRep ? [p.withRep] : [])).indexOf(c.user.name) >= 0); });
     var listed = Object.create(null);
     var sorted = function(list){ return list.slice().sort(function(a, b){ return alertByDate(a.date, b.date) || erpCmp(a.label, b.label) || alertByDate(String(a.visitId), String(b.visitId)); }); };
     if(bar.length){
@@ -8598,7 +8659,7 @@
     uid, localDateStr, todayStr, fmtDate, daysBetween, esc, jsArg, safeUrl, safeImg, clsKey, numAttr, initials,
     money, groupThousands, slugify, getWeekDates, getMonthDates, isWorkday, workingDaysBetween, followStatus, safeParse,
     csvEscape, orderGross, orderNet, orderTotals,
-    computeScoreForVisits, computeRepScore, calcStreak, calendarDayItems, isFieldVisit, repWasThere,
+    computeScoreForVisits, computeRepScore, calcStreak, calendarDayItems, isFieldVisit, repWasThere, visitWith, isEventVisit, visitLabel, eventCheck, eventVisits, EVENT_MAX_DAYS: EVENT_MAX_DAYS, EVENT_BACK_DAYS: EVENT_BACK_DAYS,
     inRange, filterVisitsByRange, rangeSummary, pctDelta, dormantClinics, missedPlans,
     contactCount, coachInsights,
     erpNum, erpDate, erpDateOrder, parseCsvText, detectErpColumns, parseErpCsv, parseErpPdfText,

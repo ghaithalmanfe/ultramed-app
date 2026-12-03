@@ -2900,6 +2900,47 @@
     'The ERP sales files to the last day they cover, against the working days (Sunday to Thursday) of the month.': 'ملفات مبيعات ERP حتى آخر يوم تغطيه، مقابل أيام العمل (الأحد إلى الخميس) في الشهر.',
     'Show on the main screen:': 'اعرض في الشاشة الرئيسية:',
     // ---- end of v131 ----
+    // ---- v132: a joint visit with several colleagues, and an event over several days (the owner's request of 3 Dec) ----
+    '(everyone who was with you — tap each one)': '(كل من كان معك — اضغط على كل واحد)',
+    'with': 'مع',
+    'Event visit': 'زيارة إيڤنت',
+    'Log an event': 'تسجيل إيڤنت',
+    'A conference, an exhibition or another event instead of a clinic. Each day of it counts as one field visit for everyone who attended.': 'مؤتمر أو معرض أو إيڤنت آخر بدل العيادة. كل يوم منه يُحسب زيارة ميدانية واحدة لكل من حضر.',
+    'Event name': 'اسم الإيڤنت',
+    'Place': 'المكان',
+    '(optional)': '(اختياري)',
+    'e.g. a dental congress or exhibition': 'مثلاً مؤتمر أو معرض لطب الأسنان',
+    'Hotel, hall, city…': 'فندق، قاعة، مدينة…',
+    'First day': 'أول يوم',
+    'Last day': 'آخر يوم',
+    'Who attended': 'من حضر',
+    'Held with a clinic?': 'مع عيادة؟',
+    'What happened at the event, who you met, what to follow up…': 'ماذا حدث في الإيڤنت، من قابلت، وماذا تتابع…',
+    'Save event': 'حفظ الإيڤنت',
+    'None — a general event. Type to find a clinic it was held with.': 'لا شيء — إيڤنت عام. اكتب للبحث عن عيادة أُقيم معها.',
+    '1 day — counts as 1 field visit for each person who attended': 'يوم واحد — يُحسب زيارة ميدانية واحدة لكل من حضر',
+    'Enter the event name': 'أدخل اسم الإيڤنت',
+    'Pick the first day': 'اختر أول يوم',
+    'Pick the last day': 'اختر آخر يوم',
+    'The last day is before the first day': 'آخر يوم قبل أول يوم',
+    'Log the days that have happened — the last day is today at the latest': 'سجّل الأيام التي حدثت — آخر يوم هو اليوم على الأكثر',
+    'The first day is more than 62 days ago': 'أول يوم قبل أكثر من 62 يوماً',
+    'An event is at most 14 days': 'الإيڤنت 14 يوماً على الأكثر',
+    'Pick who attended': 'اختر من حضر',
+    'Check the event': 'راجع الإيڤنت',
+    'Event logged — 1 day counted as a field visit': 'تم تسجيل الإيڤنت — يوم واحد حُسب زيارة ميدانية',
+    'Edit event': 'تعديل الإيڤنت',
+    'Changes to who attended and the notes apply to every day of the event.': 'تغيير من حضر والملاحظات يسري على كل أيام الإيڤنت.',
+    'Nobody else': 'لا أحد آخر',
+    'Delete this day': 'حذف هذا اليوم',
+    'Delete this day of the event?': 'حذف هذا اليوم من الإيڤنت؟',
+    'Event attended': 'حضور إيڤنت',
+    'EVENT DAY': 'يوم إيڤنت',
+    // the calendar's tags beside it had no Arabic (they showed in English on the Arabic screen)
+    'VISITED': 'تمت الزيارة',
+    'CALL': 'مكالمة',
+    'ORDER': 'طلبية',
+    // ---- end of v132 ----
   };
 
   // Clinic lists inside coach sentences: "Hilal Dental (never visited), Lotus Clinic (12d) +3 more"
@@ -3446,6 +3487,10 @@
     [/^Possible duplicates \((\d+)\)$/, function (m) { return 'احتمال تكرار (' + m[1] + ')'; }],
     [/^(.+): put back as this phone saw it$/, function (m) { return m[1] + ': أُرجِع كما رآه هذا الهاتف'; }],
     [/^(.+): price put back$/, function (m) { return m[1] + ': أُرجِع السعر'; }],
+    // v132: an event's days and its deletion
+    [/^(\d+) days — count as \1 field visits for each person who attended$/, function (m) { return countAr(m[1], ['يوم', 'يومان', 'أيام', 'يوماً']) + ' — تُحسب ' + countAr(m[1], ['زيارة ميدانية', 'زيارتان ميدانيتان', 'زيارات ميدانية', 'زيارة ميدانية']) + ' لكل من حضر'; }],
+    [/^Event logged — (\d+) days counted as field visits$/, function (m) { return 'تم تسجيل الإيڤنت — ' + countAr(m[1], ['يوم', 'يومان', 'أيام', 'يوماً']) + ' حُسبت زيارات ميدانية'; }],
+    [/^Delete the whole event \((\d+) days\)(\?)?$/, function (m) { return 'حذف الإيڤنت كله (' + countAr(m[1], ['يوم', 'يومان', 'أيام', 'يوماً']) + ')' + (m[2] ? '؟' : ''); }],
     // v130: adding a product (the names, brands and dates inside are data)
     [/^Sold (\d+(?:\.\d+)?) in the sales files(?:, last (.+?))?( — brand and price filled in from them)?$/, function (m) { return 'بيع منه ' + m[1] + ' في ملفات المبيعات' + (m[2] ? '، آخرها ' + m[2] : '') + (m[3] ? ' — العلامة التجارية والسعر منها' : ''); }],
     [/^Filed under the catalog's brand “(.+)”$/, function (m) { return 'يُسجَّل تحت علامة الكتالوج «' + m[1] + '»'; }],
