@@ -20,7 +20,11 @@ const core = require(path.join(WWW, 'js', 'core.js'));
 const BARE_OK = new Set(['action', 'setter', 'retry', 'cancel', 'o.d', 'd', 'idx', 'i', 'bi', 'binIdx', 'k',
   'editing?idx:-1', 'staff.indexOf(person)', 'staff.indexOf(s)',
   "pick ? 'openErpLinkPreviewFor(this.dataset.erpLink, this.dataset.to)' : \"openErpLinkEdit(this.dataset.erpLink, 'links')\"",
-  "reopenId?`,'${jsArg(reopenId)}'`:''"]);
+  "reopenId?`,'${jsArg(reopenId)}'`:''",
+  // v132 (read: each is code the app writes, its values through jsArg): the calendar's event day opens its sheet or its
+  // clinic (`open` = "openEditVisit('${jsArg(v.id)}')" / "openClinicDetail('${jsArg(v.clinicId)}')" / ''), the delete
+  // question's whole-event flag (a constant), the data-quality row of a visit with no clinic (opens nothing)
+  'open', "days ? ', true' : ''", "v.clinicId ? `closeModal(); openClinicDetail('${jsArg(v.clinicId)}')` : ''"]);
 
 function readExpr(s, i){
   let depth = 1, j = i, q = null;

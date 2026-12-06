@@ -129,11 +129,12 @@ function renderCalAgenda(){
     </div>`);
   });
   info.visits.forEach(v=>{
-    const kind = v.callOnly ? 'CALL' : v.orderOnly ? 'ORDER' : 'VISITED';
-    rows.push(`<div class="cal-item clickable" onclick="openClinicDetail('${jsArg(v.clinicId)}')">
+    const ev = UMCore.isEventVisit(v), kind = v.callOnly ? 'CALL' : v.orderOnly ? 'ORDER' : ev ? 'EVENT DAY' : 'VISITED';
+    const open = ev && !v.clinicId ? (canEditVisit(v) ? `openEditVisit('${jsArg(v.id)}')` : '') : `openClinicDetail('${jsArg(v.clinicId)}')`;
+    rows.push(`<div class="cal-item${open ? ' clickable' : ''}"${open ? ` onclick="${open}"` : ''}>
       <span class="tag" style="background:var(--sage-dim); color:var(--sage-ink);">${kind}</span>
       <div style="flex:1;">
-        <div style="font-size:14px; font-weight:600;">${esc(cname(v.clinicId))}${repTag(v.rep)}${jointTag(v)}</div>
+        <div style="font-size:14px; font-weight:600;"><span dir="auto">${esc(ev ? clinicLabel(v.clinicId, v) : cname(v.clinicId))}</span>${repTag(v.rep)}${jointTag(v)}</div>
         <div style="font-size:12px; color:var(--muted);">${v.orderTaken?'Order taken · '+money(v.orderTotal||0):(v.callOnly?'Remote follow-up':'No order')}${rxShortHTML(v)}</div>
         ${(v.photos&&v.photos.length)?`<div class="photo-row">${v.photos.map(ph=>`<img class="photo-thumb" src="${esc(safeImg(ph.thumb))}" data-cap="${esc(cname(v.clinicId))}" onclick="event.stopPropagation(); showLightbox('${jsArg(ph.id)}', this.dataset.cap)">`).join('')}</div>${photoWaitHTML(v)}`:''}
       </div>
@@ -605,7 +606,7 @@ function visibleTasks(){
 }
 function visibleVisits(){
   if(currentUser.role==='supervisor') return visits;
-  return visits.filter(v=>v.rep===currentUser.name || v.withRep===currentUser.name);
+  return visits.filter(v=>UMCore.repWasThere(v, currentUser.name));   // every colleague on a joint visit sees it (v132: several)
 }
 // ---- ACCOUNT SEPARATION ----
 // Reps are hard-scoped to their own book of business: they can neither see
@@ -614,11 +615,12 @@ function canViewClinic(c){ return currentUser.role==='supervisor' || !c || !c.re
 // A rep filter value coming from the UI (or console) collapses to the rep's
 // own name for non-supervisors, so no setter can widen their view.
 function ownRepOnly(v){ return currentUser.role==='supervisor' ? v : currentUser.name; }
-// Both participants of a joint visit (and the supervisor) may edit it.
+// Everyone on a joint visit (and the supervisor) may edit it.
 function canEditVisit(v){
-  return currentUser.role==='supervisor' || v.rep===currentUser.name || v.withRep===currentUser.name;
+  return currentUser.role==='supervisor' || UMCore.repWasThere(v, currentUser.name);
 }
-function jointTag(v){ return v.withRep ? ` <span style="color:var(--muted);">🤝 with ${esc(v.withRep)}</span>` : ''; }
+// "🤝 with Mariam, Renova" — every colleague on a joint visit (v132: several), each name its own text
+function jointTag(v){ const w = UMCore.visitWith(v); return w.length ? ` <span style="color:var(--muted);">🤝 <span>with</span> ${w.map(r => `<span data-notr>${esc(msName(r))}</span>`).join(uiLang === 'ar' ? '، ' : ', ')}</span>` : ''; }
 function contactNames(v, clinic){
   const ids = Array.isArray(v.doctorIds) && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : []);
   if(!ids.length) return '';
@@ -799,8 +801,8 @@ function msSig(v){
     Object.keys(dayPlans || {}).forEach(d => { if(d < lo) return; const p = dayPlans[d] || {};
       out.push(d + '=' + JSON.stringify(team ? p : v.reps.map(r => p[r] || null))); });
   }catch(e){ out.push('x' + Date.now()); }                       // cannot fingerprint: compute again
-  (visits || []).forEach(x => { if(!x || !(team || inV(x.rep) || inV(x.withRep) || mine.has(x.clinicId))) return;
-    out.push([x.id, x.date, x.rep, x.withRep || '', x.clinicId, x.ts || '', x.callOnly ? 1 : 0, x.orderOnly ? 1 : 0, x.orderTaken ? 1 : 0, x.orderTotal || 0,
+  (visits || []).forEach(x => { if(!x || !(team || inV(x.rep) || UMCore.visitWith(x).some(inV) || mine.has(x.clinicId))) return;
+    out.push([x.id, x.date, x.rep, UMCore.visitWith(x).join('+'), x.kind || '', x.clinicId, x.ts || '', x.callOnly ? 1 : 0, x.orderOnly ? 1 : 0, x.orderTaken ? 1 : 0, x.orderTotal || 0,
     (x.doctorIds || []).join(','), x.doctorId || '', (x.products || []).length, x.noOrderReason ? 1 : 0, x.notes && String(x.notes).trim() ? 1 : 0].join('~')); });
   (events || []).forEach(e => { if(e && e.kind && (team || inV(e.rep))) out.push([e.id, e.kind, e.type || '', e.rep || '', e.at || '', e.resolvedAt || '', e.removed || '', (e.checks || []).join(','), e.clinicId || ''].join('~')); });
   return out.join('\u0001');
@@ -1039,7 +1041,7 @@ function msPersonMonth(r, mtd, closed, sig){
 }
 // field visits of the month (no calls, no phone orders); a joint visit counts for both people — the card's "Visits n/m"
 // (month: the month just closed, all of it)
-function msFieldVisits(r, month){ const mm = month || msMonth(), m0 = mm + '-01', t = month ? monthEndOf(month) : todayStr(); return visits.filter(v => isFieldVisit(v) && (v.rep === r || v.withRep === r) && v.date >= m0 && v.date <= t).length; }
+function msFieldVisits(r, month){ const mm = month || msMonth(), m0 = mm + '-01', t = month ? monthEndOf(month) : todayStr(); return visits.filter(v => isFieldVisit(v) && UMCore.repWasThere(v, r) && v.date >= m0 && v.date <= t).length; }
 
 // ---- drawing ----
 // The parts that follow the figures (heading, cards, rows); the lists below
@@ -2217,14 +2219,14 @@ function renderRecentVisits(v, onlyIfChanged){
   if(!rv) return;
   const set = html => { if(onlyIfChanged && rv.__html === html) return; rv.__html = html; rv.innerHTML = html; };
   const r = v && v.kind === 'person' ? v.rep : null, sup = currentUser.role==='supervisor' && !r;
-  const recent = visibleVisits().filter(x => !r || x.rep === r || x.withRep === r).sort((a,b)=>b.date.localeCompare(a.date) || (b.ts||0) - (a.ts||0)).slice(0,3);
+  const recent = visibleVisits().filter(x => !r || UMCore.repWasThere(x, r)).sort((a,b)=>b.date.localeCompare(a.date) || (b.ts||0) - (a.ts||0)).slice(0,3);
   if(recent.length===0){
     set(`<div class="empty">🌱 Your first logged visit starts the story.</div>`);
   } else {
     // the picture's Recent Activity: what was logged (a field visit, a call, an order logged in the app — never a sale), where, how long ago
     set(`<div class="ms-tl">${recent.map(x=>{
-      const clinic = clinics.find(c=>c.id===x.clinicId), name = clinic ? clinic.name : clinicLabel(x.clinicId, x);
-      const kind = x.callOnly ? ['phone', 'Call logged'] : x.orderTaken ? ['cart', 'Order logged in the app'] : ['ncal', 'Visit logged'];
+      const clinic = clinics.find(c=>c.id===x.clinicId), name = clinic && !UMCore.isEventVisit(x) ? clinic.name : clinicLabel(x.clinicId, x);
+      const kind = x.callOnly ? ['phone', 'Call logged'] : x.orderTaken ? ['cart', 'Order logged in the app'] : UMCore.isEventVisit(x) ? ['ncal', 'Event attended'] : ['ncal', 'Visit logged'];
       return `<div class="card ms-tli">
         <span class="ms-tile">${kind[0] === 'ncal' ? IF(kind[0]) : I(kind[0])}</span>
         <div class="ms-tlt">
@@ -2269,7 +2271,7 @@ function msFoldSums(v, due){
   set('msTaskSum', msT(open ? msCount(open, 'open task', 'open tasks') : 'No open tasks')
     + (N.bdayToday ? ` · 🎂 ${msT(msCount(N.bdayToday, 'birthday today', 'birthdays today'))}` : '')
     + (N.cards ? ` · ${msT(msCount(N.cards, 'doctor card to complete', 'doctor cards to complete'))}` : ''));
-  const last = visibleVisits().filter(x => !lr || x.rep === lr || x.withRep === lr).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const last = visibleVisits().filter(x => !lr || UMCore.repWasThere(x, lr)).sort((a, b) => b.date.localeCompare(a.date))[0];
   set('msRecentSum', last ? `${msData(clinicLabel(last.clinicId, last))} · <span style="white-space:nowrap;">${msDate(last.date)}</span>` : msT('No visits logged yet.'));
 }
 

@@ -578,11 +578,11 @@ function buildMasterReportBody(lang, format){
   // real field visits, phone/remote contact, contacts met, and the orders they
   // logged FOR FOLLOW-UP (clearly marked as not the sales figure). Sales stay
   // in their own column, sourced only from the uploaded ERP/DSR files.
-  const periodVisits = UMCore.filterVisitsByRange(visits, b.from, b.to).filter(v=>repsList.includes(v.rep) || repsList.includes(v.withRep));
+  const periodVisits = UMCore.filterVisitsByRange(visits, b.from, b.to).filter(v=>repsList.includes(v.rep) || UMCore.visitWith(v).some(r => repsList.includes(r)));
   const fieldVisitsN = periodVisits.filter(v=>UMCore.isFieldVisit(v)).length;
   const actReps = repsList.slice();
   const actRows = actReps.map(r=>{
-    const pv = periodVisits.filter(v=>v.rep===r || v.withRep===r);
+    const pv = periodVisits.filter(v=>UMCore.repWasThere(v, r));
     const field = UMCore.dedupeVisits(pv.filter(v=>UMCore.isFieldVisit(v))).unique;
     const led = periodVisits.filter(v=>v.rep===r);
     return {
@@ -1137,6 +1137,7 @@ function csvEscape(v){ return UMCore.csvEscape(v); }
 function visitTypeLabel(v){
   if(v.orderOnly) return 'Phone/remote order';
   if(v.callOnly) return 'Call';
+  if(UMCore.isEventVisit(v)) return 'Event (a field visit for each day)';
   return 'Field visit';
 }
 function rowsToCsv(rows){ return rows.map(r=>r.map(csvEscape).join(',')).join('\n'); }
@@ -1161,11 +1162,11 @@ function buildVisitsCSV(range){
     const pads = rxPadsOf(v), padsCell = pads || '', padsDetail = pads ? rxTextOf(v, c) : '';
     const orders = v.orders||[];
     if(orders.length===0){
-      rows.push([v.date, v.rep, v.withRep||'', type, channel, cname, c?c.cls||'':'', seen, '', prodNames, '', '', '', '', '0.00', '', v.noOrderReason||'', v.nextFollowUp||'', v.notes||'', padsCell, padsDetail]);
+      rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', seen, '', prodNames, '', '', '', '', '0.00', '', v.noOrderReason||'', v.nextFollowUp||'', v.notes||'', padsCell, padsDetail]);
     } else {
       orders.forEach((o,i)=>{
         const items = (o.items||[]).map(it=>orderItemName(it)+' x'+it.qty).join('; ');
-        rows.push([v.date, v.rep, v.withRep||'', type, channel, cname, c?c.cls||'':'', i===0?seen:'', i+1, i===0?prodNames:'', items, (o.gross||0).toFixed(2), o.discountPct||0, (o.discountAmount||0).toFixed(2), (o.total||0).toFixed(2), o.notes||'', '', i===0?(v.nextFollowUp||''):'', i===0?(v.notes||''):'', i===0?padsCell:'', i===0?padsDetail:'']);
+        rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', i===0?seen:'', i+1, i===0?prodNames:'', items, (o.gross||0).toFixed(2), o.discountPct||0, (o.discountAmount||0).toFixed(2), (o.total||0).toFixed(2), o.notes||'', '', i===0?(v.nextFollowUp||''):'', i===0?(v.notes||''):'', i===0?padsCell:'', i===0?padsDetail:'']);
       });
     }
   });
@@ -2347,7 +2348,7 @@ function copyReport(){
   [...rv].sort((a,b)=>b.date.localeCompare(a.date)).forEach(v=>{
     const c = clinics.find(x=>x.id===v.clinicId);
     const prodNames = (v.products||[]).map(pid=>productName(pid)).filter(Boolean).join(', ');
-    text += `- ${fmtDate(v.date)} · ${clinicNameOf(v.clinicId)} (${v.rep})${v.orderTaken?' · '+UMCore.money(v.orderTotal):''}${prodNames?' · '+prodNames:''}\n`;
+    text += `- ${fmtDate(v.date)} · ${clinicNameOf(v.clinicId, v)} (${v.rep})${v.orderTaken?' · '+UMCore.money(v.orderTotal):''}${prodNames?' · '+prodNames:''}\n`;
   });
   navigator.clipboard.writeText(text).then(()=>showToast('Report copied')).catch(()=>showToast('Could not copy'));
 }

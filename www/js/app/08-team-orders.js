@@ -55,7 +55,7 @@ function renameRepInLists(prevName, name){
         tomb('dayPlans', d+'|'+prevName);
       }
     });
-    if(visitsOk) visits.forEach(v=>{ if(v.withRep===prevName) v.withRep = name; });
+    if(visitsOk) visits.forEach(v=>{ if(v.withRep===prevName) v.withRep = name; if(Array.isArray(v.withReps) && v.withReps.includes(prevName)) v.withReps = v.withReps.map(r => r === prevName ? name : r); });
     events.forEach(e=>{ if(e.rep===prevName) e.rep = name; });
     // the month target and its archived months
     if(targets[prevName] && !targets[name]){ targets[name] = targets[prevName]; delete targets[prevName]; }
@@ -91,7 +91,7 @@ function renameLeftovers(from){
   const hist = (targets && targets._history) || {};
   return clinics.filter(c => c && (c.rep === from || c.prevRep === from)).length
     + (typeof hiddenPlaceholderClinics !== 'undefined' ? hiddenPlaceholderClinics.filter(c => c && (c.rep === from || c.prevRep === from)).length : 0)
-    + visits.filter(v => v && (v.rep === from || v.withRep === from)).length
+    + visits.filter(v => v && UMCore.repWasThere(v, from)).length
     + tasks.filter(t => t && t.rep === from).length
     + events.filter(e => e && e.rep === from).length
     + Object.keys(dayPlans || {}).filter(d => dayPlans[d] && dayPlans[d][from]).length
@@ -569,22 +569,22 @@ function openEditVisit(visitId){
   if(!v){ showToast('Visit not found'); return; }
   if(!canEditVisit(v)){ showToast('You can only edit your own visits'); return; }
   const c = clinics.find(x=>x.id===v.clinicId);
+  // an event's day (v132): its people and notes are the event's (every day of it), its days are fixed — no doctors, pads, photos, order or follow-up
+  const ev = UMCore.isEventVisit(v), evDays = ev ? visits.filter(x => x && x.eventId === v.eventId) : [];
   showModal(`
-    <h3 style="margin-top:0;" data-ic="pencil">Edit ${v.orderOnly?'order':'visit'}</h3>
-    <p style="color:var(--muted); font-size:13px; margin-top:-6px;">${esc(c?c.name:clinicLabel(v.clinicId, v))}</p>
+    <h3 style="margin-top:0;" data-ic="pencil">Edit ${v.orderOnly?'order': ev ? 'event' : 'visit'}</h3>
+    <p style="color:var(--muted); font-size:13px; margin-top:-6px;" dir="auto">${esc(c && !ev ? c.name : clinicLabel(v.clinicId, v))}</p>
+    ${ev ? `<p style="color:var(--muted); font-size:12.5px; margin-top:-4px;">${esc(fmtDate(v.date))}${evDays.length > 1 ? ' · <span>' + esc(trOf('Changes to who attended and the notes apply to every day of the event.') || 'Changes to who attended and the notes apply to every day of the event.') + '</span>' : ''}</p>` : `
     <label>Date</label>
-    <input type="date" id="evDate" value="${esc(v.date)}" max="${todayStr()}">
+    <input type="date" id="evDate" value="${esc(v.date)}" max="${todayStr()}">`}
     ${!v.orderOnly && !v.callOnly ? `
-    <label>Joint visit with</label>
-    <select id="evJoint">
-      <option value="">Solo visit</option>
-      ${REPS.filter(r=>r!==v.rep).map(r=>`<option value="${esc(r)}" ${v.withRep===r?'selected':''}>🤝 ${esc(r)}</option>`).join('')}
-    </select>` : ''}
-    <label>Next follow-up</label>
-    <input type="date" id="evFollow" value="${esc(v.nextFollowUp||'')}">
+    <label>${ev ? 'Who attended' : 'Joint visit with'}</label>
+    <div class="chip-row" id="evJointChips"></div>` : ''}
+    ${ev ? '' : `<label>Next follow-up</label>
+    <input type="date" id="evFollow" value="${esc(v.nextFollowUp||'')}">`}
     <label>Notes</label>
     <textarea id="evNotes" dir="auto" placeholder="What happened on this visit...">${esc(v.notes||'')}</textarea>
-    ${!v.orderOnly && !v.callOnly ? `
+    ${!v.orderOnly && !v.callOnly && !ev ? `
     <label>Who did you meet?</label>
     <div class="chip-row" id="editDocChips"></div>
     <label>Prescriptions given</label>
@@ -597,14 +597,30 @@ function openEditVisit(visitId){
       <p style="color:var(--muted); font-size:12px; margin-top:6px;">Adjusts the recorded value. To change line items, delete and re-enter the order.</p>
     `:''}
     <button class="btn" onclick="saveEditVisit('${jsArg(v.id)}')">Save changes</button>
-    ${(currentUser.role==='supervisor' || v.rep===currentUser.name) ? `<button class="btn ghost" onclick="confirmDeleteVisit('${jsArg(v.id)}')">Delete this ${v.orderOnly?'order':'visit'}</button>` : `<div style="color:var(--muted); font-size:12px; text-align:center; margin-top:6px;">Only ${esc(v.rep)} or the supervisor can delete this visit.</div>`}
+    ${(currentUser.role==='supervisor' || v.rep===currentUser.name) ? `<button class="btn ghost" onclick="confirmDeleteVisit('${jsArg(v.id)}')">Delete this ${v.orderOnly?'order': ev ? 'day' : 'visit'}</button>${ev && evDays.length > 1 ? `<button class="btn ghost" onclick="confirmDeleteVisit('${jsArg(v.id)}', true)">Delete the whole event (${evDays.length} days)</button>` : ''}` : `<div style="color:var(--muted); font-size:12px; text-align:center; margin-top:6px;">Only ${esc(v.rep)} or the supervisor can delete this visit.</div>`}
   `);
-  if(!v.orderOnly && !v.callOnly){
+  window._editWith = UMCore.visitWith(v);
+  if(!v.orderOnly && !v.callOnly) renderEditJoint(visitId);
+  if(!v.orderOnly && !v.callOnly && !ev){
     window._editDocIds = Array.isArray(v.doctorIds) && v.doctorIds.length ? v.doctorIds.slice() : (v.doctorId ? [v.doctorId] : []);
     renderEditDocChips(visitId);
     rxEditInit(v); // the pads given, per person met (06)
     renderEditPhotos(visitId);
   }
+}
+// Who was with the one who logged it (v132: several): "Solo" clears, each colleague's chip adds or takes off that person
+function renderEditJoint(visitId){
+  const v = visits.find(x=>x.id===visitId), el = document.getElementById('evJointChips');
+  if(!v || !el) return;
+  const opts = jointPeople().filter(r => r !== v.rep).concat(window._editWith.filter(r => r !== v.rep && !jointPeople().includes(r)));   // someone off the team list now stays shown
+  const none = !window._editWith.length;
+  el.innerHTML = `<div class="chip small ${none ? 'on' : ''}" role="checkbox" aria-checked="${none}" onclick="toggleEditJoint('${jsArg(visitId)}', null)">${UMCore.isEventVisit(v) ? 'Nobody else' : 'Solo'}</div>`
+    + opts.map(r => { const on = window._editWith.includes(r); return `<div class="chip small ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" onclick="toggleEditJoint('${jsArg(visitId)}', '${jsArg(r)}')">🤝 ${esc(r)}</div>`; }).join('');
+}
+function toggleEditJoint(visitId, r){
+  if(r == null) window._editWith = [];
+  else { const i = window._editWith.indexOf(r); if(i >= 0) window._editWith.splice(i, 1); else window._editWith.push(r); }
+  renderEditJoint(visitId);
 }
 function renderEditDocChips(visitId){
   const v = visits.find(x=>x.id===visitId);
@@ -691,15 +707,17 @@ async function saveEditVisit(visitId){
   const v = visits.find(x=>x.id===visitId);
   if(!v) return;
   if(!canEditVisit(v)){ showToast('Not allowed'); return; }
-  const newDate = document.getElementById('evDate').value;
+  const ev = UMCore.isEventVisit(v), dateEl = document.getElementById('evDate'), followEl = document.getElementById('evFollow');
+  const newDate = dateEl ? dateEl.value : v.date;                 // an event's days are fixed (v132)
   if(!newDate){ showToast('Pick a date'); return; }
   const newNotes = document.getElementById('evNotes').value.trim();
-  const newFollow = document.getElementById('evFollow').value || null;
+  const newFollow = followEl ? (followEl.value || null) : (v.nextFollowUp || null);
   const prevFollow = v.nextFollowUp || null;
   const totalEl = document.getElementById('evTotal');
   const newTotal = totalEl ? parseFloat(totalEl.value) : null;
-  const jointEl = document.getElementById('evJoint');
-  const newJoint = jointEl ? (jointEl.value || null) : (v.withRep || null);
+  const jointEl = document.getElementById('evJointChips');
+  const prevWith = UMCore.visitWith(v), newWith = jointEl ? (window._editWith || []).filter(r => r && r !== v.rep) : prevWith;
+  const withChanged = JSON.stringify(newWith) !== JSON.stringify(prevWith);
   const docsEl = document.getElementById('editDocChips');
   const prevDocIds = Array.isArray(v.doctorIds) && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : []);
   const docsChanged = docsEl && JSON.stringify(window._editDocIds) !== JSON.stringify(prevDocIds);
@@ -712,15 +730,26 @@ async function saveEditVisit(visitId){
   const prevRx = rxLive ? UMCore.visitRxLines(v) : [];
   const newRx = rxLive ? UMCore.cleanVisitRx(rxDraftLines('edit'), { types: rxTypes(), doctorIds: rxEditPeople(), keep: prevRx }) : prevRx;
   const rxChanged = rxLive && UMCore.rxSig(newRx) !== UMCore.rxSig(prevRx);
-  const changed = newDate!==v.date || newNotes!==(v.notes||'') || newFollow!==(v.nextFollowUp||null) || newJoint!==(v.withRep||null) || docsChanged || rxChanged || (totalEl && !isNaN(newTotal) && newTotal>=0 && Math.round(newTotal*100)/100!==v.orderTotal);
+  const changed = newDate!==v.date || newNotes!==(v.notes||'') || newFollow!==(v.nextFollowUp||null) || withChanged || docsChanged || rxChanged || (totalEl && !isNaN(newTotal) && newTotal>=0 && Math.round(newTotal*100)/100!==v.orderTotal);
   if(changed){
     v.editHistory = v.editHistory || [];
     const was = {editedBy:currentUser.name, editedAt:Date.now(), prevDate:v.date, prevNotes:v.notes||'', prevFollowUp:v.nextFollowUp||null, prevTotal:v.orderTotal};
     if(rxChanged) was.prevRx = prevRx;                   // what was given before (shown in the edit history)
     if(docsChanged) was.prevDoctorIds = prevDocIds.slice(); // who was met before
+    if(withChanged) was.prevWith = prevWith.slice();      // who was with them before (v132)
     v.editHistory.push(was);
   }
-  if(jointEl) v.withRep = newJoint===v.rep ? null : newJoint;
+  const setWith = x => { x.withRep = newWith[0] || null; if(newWith.length) x.withReps = newWith.slice(); else delete x.withReps; };
+  if(jointEl) setWith(v);
+  // an event: who attended and the notes are the event's — every other day of it takes them too
+  if(ev && (withChanged || newNotes !== (v.notes || ''))) visits.forEach(x => {
+    if(!x || x === v || x.eventId !== v.eventId) return;
+    const xw = UMCore.visitWith(x), xc = (withChanged && JSON.stringify(xw) !== JSON.stringify(newWith)) || newNotes !== (x.notes || '');
+    if(!xc) return;
+    (x.editHistory = x.editHistory || []).push({ editedBy: currentUser.name, editedAt: Date.now(), prevDate: x.date, prevNotes: x.notes || '', prevFollowUp: null, prevTotal: x.orderTotal, prevWith: xw });
+    if(withChanged) setWith(x);
+    x.notes = newNotes;
+  });
   if(docsEl){ v.doctorIds = window._editDocIds.slice(); v.doctorId = v.doctorIds[0] || null;
     const metNames = visitDoctorNames(v.clinicId, v.doctorIds); if(metNames) v.doctorNames = Object.assign({}, v.doctorNames || {}, metNames); }
   if(rxChanged){ if(newRx.length) v.rx = newRx; else delete v.rx; } // never an empty list (absent = none)
@@ -792,32 +821,37 @@ function showEditHistory(visitId){
     </div>`).join('')}
   `);
 }
-function confirmDeleteVisit(visitId){
+// whole: every day of the event this day belongs to (v132)
+function confirmDeleteVisit(visitId, whole){
   const v = visits.find(x=>x.id===visitId);
   if(!v) return;
-  const c = clinics.find(x=>x.id===v.clinicId);
+  const c = clinics.find(x=>x.id===v.clinicId), ev = UMCore.isEventVisit(v);
+  const days = ev && whole ? visits.filter(x => x && x.eventId === v.eventId).map(x => x.date).sort() : null;
   showModal(`
-    <h3 style="margin-top:0;" data-ic="alert" data-tone="danger">Delete this ${v.orderOnly?'order':'visit'}?</h3>
+    <h3 style="margin-top:0;" data-ic="alert" data-tone="danger">${days ? `Delete the whole event (${days.length} days)?` : `Delete this ${v.orderOnly?'order': ev ? 'day of the event' : 'visit'}?`}</h3>
     <div class="card" style="border-inline-start:4px solid var(--coral); margin-bottom:14px;">
-      <div class="clinic-name">${esc(c?c.name:clinicLabel(v.clinicId, v))}</div>
-      <div class="clinic-sub">${fmtDate(v.date)}${v.orderTaken?' · '+money(v.orderTotal):''} · ${esc(v.rep)}</div>
+      <div class="clinic-name" dir="auto">${esc(c && !ev ? c.name : clinicLabel(v.clinicId, v))}</div>
+      <div class="clinic-sub">${days ? `${fmtDate(days[0])} – ${fmtDate(days[days.length - 1])}` : fmtDate(v.date)}${v.orderTaken?' · '+money(v.orderTotal):''} · ${esc(v.rep)}</div>
       ${rxLinesHTML(v, c)}
       ${v.notes?`<div dir="auto" style="font-size:12.5px; margin-top:6px;">${esc(v.notes)}</div>`:''}
     </div>
     <p style="color:var(--muted); font-size:13px;">It moves to the recycle bin and can be restored within ${BIN_DAYS} days.</p>
-    <button class="btn" style="background:var(--coral);" onclick="deleteVisit('${jsArg(v.id)}')">Yes, delete it</button>
+    <button class="btn" style="background:var(--coral);" onclick="deleteVisit('${jsArg(v.id)}'${days ? ', true' : ''})">Yes, delete it</button>
     <button class="btn secondary" onclick="openEditVisit('${jsArg(v.id)}')">Cancel</button>
   `);
 }
-async function deleteVisit(visitId){
+async function deleteVisit(visitId, whole){
   const v = visits.find(x=>x.id===visitId);
   if(!v) return;
   if(currentUser.role!=='supervisor' && v.rep!==currentUser.name){ showToast('Not allowed'); return; }
   const clinicId = v.clinicId;
   const c = clinics.find(x=>x.id===clinicId);
-  if(!await moveToBin('visits', v, `${c?c.name:'Visit'} — ${fmtDate(v.date)}`)) return;
-  tomb('visits', visitId);
-  visits = visits.filter(x=>x.id!==visitId);
+  // every day of the event when asked (v132), else this one; each to the recycle bin and the delete log, as one visit is
+  const gone = whole && UMCore.isEventVisit(v) ? visits.filter(x => x && x.eventId === v.eventId) : [v];
+  if(!await moveManyToBin('visits', gone, x => `${UMCore.isEventVisit(x) ? clinicLabel(x.clinicId, x) : (c ? c.name : 'Visit')} — ${fmtDate(x.date)}`)) return;
+  gone.forEach(x => tomb('visits', x.id));
+  const goneIds = new Set(gone.map(x => x.id));
+  visits = visits.filter(x=>!goneIds.has(x.id));
   const clinic = clinics.find(x=>x.id===clinicId);
   if(clinic){
     const cv = visits.filter(x=>x.clinicId===clinicId && isFieldVisit(x));

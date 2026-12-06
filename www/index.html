@@ -2238,6 +2238,8 @@
   .pb-bullet{background:var(--p-mint-soft); color:var(--p-g6);}
   .pb-obj{border-radius:14px;}
   /* Add / Edit product (v130): what the system already knows, said under each field */
+  .evt-dates{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .evt-dates label{margin-top:10px;}
   .ap-intro{font-size:13px; color:var(--p-muted); line-height:1.55; margin:-4px 0 6px;}
   .ap-note{font-size:12.5px; line-height:1.45; color:var(--p-muted); margin:4px 2px 0; min-height:0;}
   .ap-note:empty{display:none;}
@@ -2647,6 +2649,7 @@
       <div class="ph-a">
         <button class="chip small" onclick="openCallLog()"><svg class="svgi" aria-hidden="true"><use href="#i-phone"/></svg> Call</button>
         <button class="chip small" onclick="openStandaloneOrder()"><svg class="svgi" aria-hidden="true"><use href="#i-cart"/></svg> Order only</button>
+        <button class="chip small" onclick="openEventLog()"><svg class="svgi" aria-hidden="true"><use href="#i-calendar"/></svg> Event visit</button>
       </div>
     </div>
     <!-- Phone: the seven steps as dots (filled once the step holds an answer); a tap goes to the step. -->
@@ -2667,7 +2670,7 @@
             <div class="chip-row" id="logAsChips"></div>
           </div>
           <div id="jointWrap" style="display:none;">
-            <label>Joint visit with <span class="lv-soft">(a colleague who was with you)</span></label>
+            <label>Joint visit with <span class="lv-soft">(everyone who was with you — tap each one)</span></label>
             <div class="chip-row" id="jointChips"></div>
           </div>
         </section>

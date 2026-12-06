@@ -974,7 +974,7 @@ function openDoctorProfile(clinicId, docId){
   if(rxReady()){
     const at = {};
     UMCore.rxLedger({ clinics: [c], visits }).filter(r => r.source === 'visit' && r.listed && r.doctorId === docId).forEach(r => {
-      if(!at[r.visitId]){ at[r.visitId] = { date: r.date, visitId: r.visitId, rep: r.rep, withRep: r.withRep, items: [] }; rxVisitItems.push(at[r.visitId]); }
+      if(!at[r.visitId]){ at[r.visitId] = { date: r.date, visitId: r.visitId, rep: r.rep, withRep: r.withRep, withReps: r.withReps || (r.withRep ? [r.withRep] : []), items: [] }; rxVisitItems.push(at[r.visitId]); }
       at[r.visitId].items.push(r);
     });
   }
@@ -1033,7 +1033,7 @@ function openDoctorProfile(clinicId, docId){
       const vv = visits.find(x => x.id === g.visitId);
       return `<div class="visit-hist ho-visit" style="border-inline-start:3px solid var(--teal); padding-inline-start:10px;">
         <strong>${fmtDate(g.date)}</strong> · ${I('pill')} ${g.items.map(r => `<span dir="auto">${esc(rxTypeNameOf(r.type, r.name))} ×${r.qty}</span>`).join(', ')}
-        <span style="color:var(--muted); font-size:11px;"> — <span dir="auto">${esc(g.rep)}${g.withRep ? ' 🤝 ' + esc(g.withRep) : ''}</span></span>
+        <span style="color:var(--muted); font-size:11px;"> — <span dir="auto">${esc(g.rep)}${g.withReps.length ? ' 🤝 ' + esc(g.withReps.join(', ')) : ''}</span></span>
         <div style="font-size:11px; color:var(--muted); margin-top:3px; display:flex; align-items:center; gap:8px;"><span>from the visit — edit it there</span>${vv && canEditVisit(vv) ? `<button class="chip small" aria-label="Edit visit" onclick="openEditVisit('${jsArg(g.visitId)}')">${I('pencil')}</button>` : ''}</div>
       </div>`; })() : `
       <div class="visit-hist" style="border-inline-start:3px solid ${h.kind==='prescription'?'var(--teal)':h.kind==='gift'?'var(--gold)':'var(--sage)'}; padding-inline-start:10px;">
@@ -1135,7 +1135,7 @@ function exportDoctorReportXlsx(clinicId, docId){
     ['— PRESCRIPTION PADS —'],
     ['Date','Type','Pads','Logged by','Source','Note'],
     ...rxRows.map(r => [r.date, r.source === 'visit' ? rxTypeNameOf(r.type, r.name) : 'Type not recorded (doctor profile)', r.qty,
-      r.rep + (r.withRep ? ' with ' + r.withRep : ''), r.source === 'visit' ? 'Visit' : 'Doctor profile', r.source === 'visit' ? '' : ((hoById[r.id] || {}).what || '')]),
+      r.rep + ((r.withReps || (r.withRep ? [r.withRep] : [])).length ? ' with ' + (r.withReps || [r.withRep]).join(' + ') : ''), r.source === 'visit' ? 'Visit' : 'Doctor profile', r.source === 'visit' ? '' : ((hoById[r.id] || {}).what || '')]),
     [''],
     ['— HANDOVERS (samples / gifts / other) —'],
     ['Date','Kind','What','Qty','By'],
@@ -1187,7 +1187,7 @@ function exportRxXlsx(){
     ['— EVERY PRESCRIPTION —'],
     ['Date','Clinic','Doctor','Type','Pads','Logged by','Source'],
     ...g.rows.map(r => [r.date, (byClinic[r.clinicId] || {}).name || '', who(r), r.source === 'visit' ? rxTypeNameOf(r.type, r.name) : 'Type not recorded (doctor profile)', r.qty,
-      r.rep + (r.withRep ? ' with ' + r.withRep : ''), r.source === 'visit' ? 'Visit' : 'Doctor profile']),
+      r.rep + ((r.withReps || (r.withRep ? [r.withRep] : [])).length ? ' with ' + (r.withReps || [r.withRep]).join(' + ') : ''), r.source === 'visit' ? 'Visit' : 'Doctor profile']),
   ];
   downloadXlsx('ultramed-prescriptions-growth.xlsx', rows, 'Prescriptions');
 }
@@ -2143,7 +2143,7 @@ function renderCoverageBoard(){
     const detail = c.detail.map(v => {
       const names = cl ? contactNames(v, cl) : '';
       return `<div style="padding:6px 0; border-top:1px dashed var(--line); font-size:12.5px; line-height:1.5;">
-        ${fmtDate(v.date)} · ${esc(v.rep)}${v.withRep?' 🤝 '+esc(v.withRep):''}${v.callOnly?' · 📞 call':''}
+        ${fmtDate(v.date)} · ${esc(v.rep)}${UMCore.visitWith(v).length?' 🤝 '+esc(UMCore.visitWith(v).join(', ')):''}${v.callOnly?' · 📞 call':''}
         ${v.orderTaken?` · 🛒 <b>${money(v.orderTotal)}</b>`:(v.noOrderReason?` · no order (${esc(v.noOrderReason)})`:'')}
         ${names?`<br>👥 ${esc(names)}`:''}
         ${v.notes?`<br><span style="color:var(--muted);">“${esc(v.notes)}”</span>`:''}

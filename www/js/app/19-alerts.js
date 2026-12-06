@@ -59,7 +59,7 @@ function alertsPhotoFacts(){
     const w = photoWaitInfo(v);
     if(!w) return;
     out.push({ visitId: v.id, clinicId: onList.has(v.clinicId) ? v.clinicId : null, // its line opens the clinic only when it is on the list
-      label: clinicLabel(v.clinicId, v), date: v.date, rep: v.rep || null, withRep: v.withRep || null,
+      label: clinicLabel(v.clinicId, v), date: v.date, rep: v.rep || null, withRep: UMCore.visitWith(v)[0] || null, withReps: UMCore.visitWith(v),
       wait: w.wait, lost: w.lostTxt, mem: w.mem, here: w.here, own: w.own, old: w.old, othersAt: w.othersAt || [], lostAt: w.lostAt });
   });
   return out;

@@ -527,8 +527,8 @@ function renderVisitLog(){
     const canEdit = canEditVisit(v);
     html += `<div class="card" style="margin-bottom:8px; border-inline-start:4px solid ${clsColor(c?c.cls:null)};">
       <div class="row-between">
-        <div style="flex:1; cursor:pointer;" onclick="closeModal(); openClinicDetail('${jsArg(v.clinicId)}')">
-          <div class="clinic-name">${esc(c?c.name:clinicLabel(v.clinicId, v))}${v.orderOnly?' <span class="rep-tag">order only</span>':''}${v.callOnly?` <span class="rep-tag">${CHANNEL_LABELS[v.channel]||'📞 Call'}</span>`:''}</div>
+        <div style="flex:1; cursor:pointer;" onclick="${v.clinicId ? `closeModal(); openClinicDetail('${jsArg(v.clinicId)}')` : ''}">
+          <div class="clinic-name" dir="auto">${esc(c && !UMCore.isEventVisit(v) ? c.name : clinicLabel(v.clinicId, v))}${v.orderOnly?' <span class="rep-tag">order only</span>':''}${v.callOnly?` <span class="rep-tag">${CHANNEL_LABELS[v.channel]||'📞 Call'}</span>`:''}</div>
           <div class="clinic-sub">${v.orderTaken?'🛒 '+money(v.orderTotal):(v.callOnly?(v.contactName?'With '+esc(v.contactName)+(v.contactRole?' ('+esc(v.contactRole)+')':''):'Call logged'):'Visit only')}${currentUser.role==='supervisor'?' · '+esc(v.rep):''}${jointTag(v)}</div>
           ${contactNames(v,c)?`<div style="font-size:12px; color:var(--muted); margin-top:4px;">👥 ${esc(contactNames(v,c))}</div>`:''}
           ${rxLinesHTML(v,c)}
@@ -576,7 +576,7 @@ function copyVisitLog(){
   let text = `UltraMed Visit Log — ${label} — ${currentUser.role==='supervisor'?'Team':currentUser.name}\n\n`;
   rows.forEach(v=>{
     const c = clinics.find(x=>x.id===v.clinicId);
-    text += `${v.date} · ${clinicNameOf(v.clinicId)}${v.orderTaken?' · '+money(v.orderTotal):''}${currentUser.role==='supervisor'?' · '+v.rep:''}\n`;
+    text += `${v.date} · ${clinicNameOf(v.clinicId, v)}${v.orderTaken?' · '+money(v.orderTotal):''}${currentUser.role==='supervisor'?' · '+v.rep:''}\n`;
     if(v.notes) text += `   ${v.notes}\n`;
     if(rxPadsOf(v)) text += `   Prescription pads: ${rxTextOf(v, c)}\n`;
   });

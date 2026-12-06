@@ -58,7 +58,7 @@ let clinicRepFilter = 'mine';
 let reportRepFilter = 'mine';
 let logAsRep = null;
 let uiLang = (function(){ try{ return localStorage.getItem('ultramed_lang')==='ar' ? 'ar' : 'en'; }catch(e){ return 'en'; } })();
-let jointRep = null; // second team member on a joint (double) visit
+let jointReps = []; // the team members with the one logging on a joint visit (v132, the owner's request of 3 Dec: several — Mariam and Renova together)
 let currentUser = null;
 let recycleBin = {clinics:[], products:[], visits:[]};
 let events = [];
