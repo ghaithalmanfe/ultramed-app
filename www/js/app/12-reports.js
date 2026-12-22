@@ -269,7 +269,7 @@ function openOrdersOpen(rep){
   const list = [...links.values()].filter(l => l.rep === rep && l.status !== 'invoiced' && led.has(l.id) && UMCore.inRange(l.date, b.from, b.to)).sort((x, y) => x.date < y.date ? -1 : 1);
   showModal(`<h3 style="margin-top:0;">${I('cart')} Orders with no invoice yet</h3>
     ${list.map(l => { const v = by.get(l.id) || {}; return `<div class="card" style="margin-bottom:8px;"><div class="row-between"><b dir="auto">${esc(clinicNameOf(l.clinicId, v))}</b><span>${fmtDate(l.date)}</span></div>
-      <div style="font-size:12.5px; color:var(--muted); margin:4px 0;" dir="auto">${esc((v.orderItems || []).slice(0, 3).map(orderItemName).join(', '))}</div>${orderLinkHTML(l)}</div>`; }).join('') || '<div class="empty">Every order has its invoice.</div>'}
+      <div style="font-size:12.5px; color:var(--muted); margin:4px 0;" dir="auto">${esc(UMCore.orderLinesOf(v).slice(0, 3).map(orderItemName).join(', '))}</div>${orderLinkHTML(l)}</div>`; }).join('') || '<div class="empty">Every order has its invoice.</div>'}
     <button class="btn" onclick="closeModal()">Done</button>`);
 }
 function renderReports(){

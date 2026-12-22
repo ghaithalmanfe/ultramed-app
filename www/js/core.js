@@ -2407,6 +2407,12 @@
   // Nothing here is a sales figure: achieved sales stay monthAchievement's, from the files alone.
   // data: digestData() + products [{id, _key, name, brand}]; opts {from, to, rep, days}.
   var ORDER_INVOICE_DAYS = 30;
+  // The lines of a visit's orders, whatever its age: orders[].items, or the older orderItems — a list, or {product: quantity}.
+  function orderLinesOf(v){
+    var one = function(x){ return Array.isArray(x) ? x.filter(Boolean) : x && typeof x === 'object' ? Object.keys(x).filter(function(k){ return Number(x[k]) > 0; }).map(function(k){ return { productId: k, qty: Number(x[k]) }; }) : []; };
+    var os = Array.isArray(v && v.orders) ? [].concat.apply([], v.orders.map(function(o){ return one(o && o.items); })) : [];
+    return os.length ? os : one(v && v.orderItems);
+  }
   function orderInvoices(data, opts){
     opts = opts || {};
     var span = opts.days || ORDER_INVOICE_DAYS, today = data.today, prod = Object.create(null);
@@ -2415,7 +2421,7 @@
     (data.visits || []).forEach(function(v){
       if(!v || !v.orderTaken || !v.date) return;
       var names = Object.create(null), brands = Object.create(null);
-      (v.orders && v.orders.length ? [].concat.apply([], v.orders.map(function(o){ return o.items || []; })) : v.orderItems || []).forEach(function(it){
+      orderLinesOf(v).forEach(function(it){
         var p = prod[it.productId], n = productNameKey(p ? p.name : it.name), b = normBrand(p ? p.brand : it.brand || '');
         if(n) names[n] = 1; if(b) brands[b] = 1; });
       var o = { id: v.id, visit: v, rep: v.rep, clinicId: v.clinicId || null, date: v.date, until: addDaysStr(v.date, span), total: Number(v.orderTotal) || 0, names: Object.keys(names), brands: brands, docs: [] };
@@ -8776,7 +8782,7 @@
     parseTargetsFile, readXlsx, parseDsrTargets, normBrand,
     normDoctorName, splitDoctorNames, dedupeDoctors, mergeDoctorLists, merge3Record, mergeDoctorLists3, mergeDayPlans3, mergeRecycleBin, mergeRecycleBin3, mergeKeyed3, recordHash, deviceCopyDiff, mergePhotos3, sameFirstName,
     unionDoctorsById, possibleDuplicateDoctors, cleanDayPlans, clinicDupKey, possibleDuplicateClinics, clinicNameCompare, mergeDoctorPair, distinctPair, fitsBytes, snapshotPayload, fillSnapThumbs, trimTeamThumbs,
-    unpackErpRows, erpPeriodsOf, erpRevenueRange, erpMtd, erpMonthLines, erpShare, erpShareKept, erpStateKey, erpClinicIndex, erpRowsIn, erpPrepClinics, erpMatcher, erpCtxOf, erpWinsInRange, monthCustomerSales, centsSplit, clinicsMissingFromBackups, clinicNamesFromTasks, erpAddClinicMoves, lostDoctors, crossInvoices, weeklyReport, weeklyHighlights, weeklyStory, weeklyPages, valuePerPerson, clinicInvoices, orderInvoices, orderFunnel, ORDER_INVOICE_DAYS, discountSummary, addDaysStr, arDinar, foldProducts, storyGate, teamSalesLikeForLike, isInternalAccount, monthlyTrend, catalogGaps, productDuplicates, productDuplicatesReport, productNameKey, productGtin, erpProductFacts, productVocab, productLookalikes, productAddCheck, targetOf, kpiScorecard, isGovClinic, KPI_DEFAULTS, KPI_ITEMS, erpAttributedRows, monthAchievement, teamAchievement, dailyDigest,
+    unpackErpRows, erpPeriodsOf, erpRevenueRange, erpMtd, erpMonthLines, erpShare, erpShareKept, erpStateKey, erpClinicIndex, erpRowsIn, erpPrepClinics, erpMatcher, erpCtxOf, erpWinsInRange, monthCustomerSales, centsSplit, clinicsMissingFromBackups, clinicNamesFromTasks, erpAddClinicMoves, lostDoctors, crossInvoices, weeklyReport, weeklyHighlights, weeklyStory, weeklyPages, valuePerPerson, clinicInvoices, orderInvoices, orderFunnel, orderLinesOf, ORDER_INVOICE_DAYS, discountSummary, addDaysStr, arDinar, foldProducts, storyGate, teamSalesLikeForLike, isInternalAccount, monthlyTrend, catalogGaps, productDuplicates, productDuplicatesReport, productNameKey, productGtin, erpProductFacts, productVocab, productLookalikes, productAddCheck, targetOf, kpiScorecard, isGovClinic, KPI_DEFAULTS, KPI_ITEMS, erpAttributedRows, monthAchievement, teamAchievement, dailyDigest,
     monthWorkdays, execDashboard, execWeek, execDrill, planVisitKeys, homeWeeks, homeVisitDays, homeForecastDays, homeKpiMonths,
     visitMonth, visitHome, visitsPartition, visitsAssemble, visitsArchKey, visitsStrayIds, settlePhotoMarks, settlePhotoMark, VISITS_ARCH_PREFIX,
     erpRowsKey, erpSplitForStorage, erpChunkRows, erpChunkKeys, erpAssemble, erpMergeIndex, erpEnforceNoOverlap, ERP_CHUNK_ROWS, ERP_CHUNK_BYTES,

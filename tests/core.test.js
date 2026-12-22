@@ -6319,6 +6319,12 @@ describe('an order and its invoice (the owner\'s rule of 22 Dec: the sale is the
     const l = by(run([order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-05', 'c2', ['p1'])], r));
     assert.deepEqual([l.a.docs[0].by, l.b.status], ['brand', 'none']);
   });
+  test('an order of any age is read: items on the orders, an older list, an older {product: quantity}, nothing at all', () => {
+    const rows = [line('2026-10-08', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 10)];
+    [{ orders: [{ items: [{ productId: 'p1', qty: 2 }] }] }, { orders: [], orderItems: [{ productId: 'p1', qty: 2 }] }, { orders: undefined, orderItems: { p1: 2, p2: 0 } }].forEach(o =>
+      assert.equal(run([Object.assign(order('a', '2026-10-05', 'c1', []), { orders: undefined }, o)], rows)[0].docs.length, 1, JSON.stringify(o)));
+    [{ orders: undefined }, { orders: null, orderItems: null }, { orders: [null, {}] }].forEach(o => assert.equal(run([Object.assign(order('a', '2026-10-05', 'c1', []), o)], rows)[0].status, 'none'));
+  });
   test('the funnel: led field visits, those that ordered, those invoiced — a phone order and a double tap stay out, the parts add up', () => {
     const v = (id, date, o) => Object.assign({ id, date, ts: Date.parse(date + 'T10:00:00'), rep: A, clinicId: 'c1' }, o);
     const visits = [order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-06', 'c2', ['p1']), order('w', '2026-11-25', 'c2', ['p1']), order('ph', '2026-10-07', 'c1', ['p1'], { orderOnly: true }), v('n', '2026-10-08'), v('n2', '2026-10-08', { ts: Date.parse('2026-10-08T10:00:03') })];
