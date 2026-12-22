@@ -239,7 +239,7 @@ function renderReports(){
   renderCoach(mtd);
   let rv = reportVisitsBase();
   // visits: those she was on, as in the scorecards (a joint one counts for each of them); a double tap is one visit
-  const fv = UMCore.dedupeVisits(rv.filter(v=>isFieldVisit(v) && (reportRepFilter === 'all' || UMCore.repWasThere(v, reportRepFilter)))).unique;
+  const fv = UMCore.fieldVisitsOf(rv, reportRepFilter === 'all' ? null : reportRepFilter);
   if(reportRepFilter !== 'all') rv = rv.filter(v=>v.rep===reportRepFilter);
   document.getElementById('repVisits').textContent = fv.length;
   document.getElementById('repContacts').textContent = fv.reduce((s,v)=>s+UMCore.contactCount(v),0);
@@ -271,10 +271,10 @@ function renderReports(){
     const rows = REPS.map(r=>{
       const rvr = base.filter(v=>v.rep===r);
       // visits: everyone who was there, as in the scorecards
-      return {rep:r, visits:UMCore.dedupeVisits(base.filter(v=>isFieldVisit(v) && UMCore.repWasThere(v, r))).unique.length, revenue:rvr.reduce((s,v)=>s+(v.orderTotal||0),0),
+      return {rep:r, visits:UMCore.fieldVisitsOf(base, r).length, revenue:rvr.reduce((s,v)=>s+(v.orderTotal||0),0),
         erp: erpRevenueForRange(cmpBounds.from, cmpBounds.to, r), tgt: cmpBounds.to && cmpBounds.to < todayStr().slice(0,7)+'-01' ? null : targetPct(r, mtd)}; // the running month's target never beside an earlier month's sales
     });
-    const teamVisits = UMCore.dedupeVisits(base.filter(isFieldVisit)).unique.length; // a joint visit is one visit for the team
+    const teamVisits = UMCore.fieldVisitsOf(base).length; // a joint visit is one visit for the team
     const anyErp = rows.some(r=>r.erp != null);
     const anyTgt = rows.some(r=>r.tgt != null);
     const rowCls = 'compare-row ' + (anyErp && anyTgt ? 'c5' : (anyErp || anyTgt) ? 'c4' : '');

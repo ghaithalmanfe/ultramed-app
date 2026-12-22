@@ -492,7 +492,7 @@ function visitLogRows(){
 }
 function renderVisitLog(){
   const rows = visitLogRows();
-  const fieldVisits = UMCore.dedupeVisits(rows.filter(isFieldVisit)).unique; // a double tap is one visit, as on every other screen
+  const fieldVisits = UMCore.fieldVisitsOf(rows); // a double tap is one visit, as on every other screen
   const orderOnly = rows.filter(v=>v.orderOnly);
   const calls = rows.filter(v=>v.callOnly);
   const orders = rows.filter(v=>v.orderTaken);

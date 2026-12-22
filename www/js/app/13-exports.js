@@ -586,11 +586,11 @@ function buildMasterReportBody(lang, format){
   // logged FOR FOLLOW-UP (clearly marked as not the sales figure). Sales stay
   // in their own column, sourced only from the uploaded ERP/DSR files.
   const periodVisits = UMCore.filterVisitsByRange(visits, b.from, b.to).filter(v=>repsList.includes(v.rep) || UMCore.visitWith(v).some(r => repsList.includes(r)));
-  const fieldVisitsN = UMCore.dedupeVisits(periodVisits.filter(v=>UMCore.isFieldVisit(v))).unique.length; // the activity table's team total
+  const fieldVisitsN = UMCore.fieldVisitsOf(periodVisits).length; // the activity table's team total
   const actReps = repsList.slice();
   const actRows = actReps.map(r=>{
     const pv = periodVisits.filter(v=>UMCore.repWasThere(v, r));
-    const field = UMCore.dedupeVisits(pv.filter(v=>UMCore.isFieldVisit(v))).unique;
+    const field = UMCore.fieldVisitsOf(pv);
     const led = periodVisits.filter(v=>v.rep===r);
     return {
       rep: r,
@@ -603,7 +603,7 @@ function buildMasterReportBody(lang, format){
   });
   const actTotals = actRows.reduce((t,x)=>({visits:t.visits+x.visits, calls:t.calls+x.calls, contacts:t.contacts+x.contacts, loggedOrders:t.loggedOrders+x.loggedOrders, erp:(t.erp||0)+(x.erp||0)}),{visits:0,calls:0,contacts:0,loggedOrders:0,erp:0});
   // a joint visit sits in both reps' rows but is ONE visit for the team — the total row agrees with the cover KPI
-  const teamField = UMCore.dedupeVisits(periodVisits.filter(v=>UMCore.isFieldVisit(v))).unique;
+  const teamField = UMCore.fieldVisitsOf(periodVisits);
   actTotals.visits = teamField.length;
   actTotals.contacts = teamField.reduce((a,v)=>a+UMCore.contactCount(v),0);
   const anyErpAct = actRows.some(x=>x.erp!=null);
@@ -1183,7 +1183,7 @@ function buildClinicsCSV(){
     // visit is edited or deleted after the fact.
     const vs = visits.filter(v=>v.clinicId===c.id);
     const lastVisit = vs.reduce((m,v)=>v.date>m?v.date:m, c.lastVisit||'');
-    const fieldCount = vs.filter(isFieldVisit).length;
+    const fieldCount = UMCore.fieldVisitsOf(vs).length;
     const callCount = vs.filter(v=>v.callOnly).length;
     const orderCount = vs.filter(v=>v.orderTaken).length;
     const rev = vs.reduce((s,v)=>s+(v.orderTotal||0),0);
@@ -2329,7 +2329,7 @@ async function checkWipeBanner(){
 }
 function copyReport(){
   let rv = reportVisitsBase();
-  const fv = UMCore.dedupeVisits(rv.filter(v=>UMCore.isFieldVisit(v) && (reportRepFilter === 'all' || UMCore.repWasThere(v, reportRepFilter)))).unique; // the Report tab's own count
+  const fv = UMCore.fieldVisitsOf(rv, reportRepFilter === 'all' ? null : reportRepFilter); // the Report tab's own count
   if(reportRepFilter !== 'all') rv = rv.filter(v=>v.rep===reportRepFilter);
   const rangeLabel = periodLabel();
   let text = `UltraMed Visit Report — ${rangeLabel}${reportRepFilter!=='all' ? ' — '+reportRepFilter : ' — Team'}\n`;

@@ -1041,7 +1041,7 @@ function msPersonMonth(r, mtd, closed, sig){
 }
 // field visits of the month (no calls, no phone orders); a joint visit counts for both people — the card's "Visits n/m"
 // (month: the month just closed, all of it)
-function msFieldVisits(r, month){ const mm = month || msMonth(), m0 = mm + '-01', t = month ? monthEndOf(month) : todayStr(); return visits.filter(v => isFieldVisit(v) && UMCore.repWasThere(v, r) && v.date >= m0 && v.date <= t).length; }
+function msFieldVisits(r, month){ const mm = month || msMonth(), m0 = mm + '-01', t = month ? monthEndOf(month) : todayStr(); return UMCore.fieldVisitsOf(visits.filter(v => v && v.date >= m0 && v.date <= t), r).length; }
 
 // ---- drawing ----
 // The parts that follow the figures (heading, cards, rows); the lists below

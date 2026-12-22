@@ -6270,6 +6270,15 @@ describe('a month runs from the 1st to its last day (owner\'s rule, every month)
     assert.deepEqual(b(7, '2026-10-08', true), { from: '2026-09-25', to: '2026-10-01' });
     assert.deepEqual(b(9999, '2026-10-08'), { from: null, to: null });
   });
+  test('fieldVisitsOf: a joint visit logged by both of its people is one visit; two people\'s own visits are two', () => {
+    const v = (id, rep, o) => Object.assign({ id, date: '2026-10-08', rep, clinicId: 'c1' }, o);
+    const n = (l, who) => core.fieldVisitsOf(l, who).length;
+    const both = [v(1, 'A'), v(2, 'B', { withRep: 'A', orderTaken: true, orderTotal: 5 })];
+    assert.deepEqual([n(both), n(both, 'A'), n(both, 'B'), n(both, ['A', 'B'])], [1, 1, 1, 1]);
+    assert.equal(core.fieldVisitsOf(both)[0].orderTaken, true);
+    assert.equal(n([v(1, 'A'), v(2, 'B')]), 2);
+    assert.equal(n([v(1, 'A', { callOnly: true }), v(2, 'A', { orderOnly: true }), v(3, 'A')]), 1);
+  });
   test('dedupeVisits: a double tap is one visit, a second visit the same day is another', () => {
     const v = (id, ts) => ({ id, ts, date: '2026-10-08', rep: 'A', clinicId: 'c1' });
     assert.equal(core.dedupeVisits([v(1, 1e12), v(2, 1e12 + 5000)]).unique.length, 1);

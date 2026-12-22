@@ -362,7 +362,7 @@ function monthCloseData(m){
       asOf: achieved != null ? (a0 => a0.basis === 'erp' ? a0.asOf : null)(UMCore.monthAchievement(rep, d0, mtd0)) : null,
       target: t && t.revenue > 0 ? t.revenue : null,
       pct: (t && t.revenue > 0 && achieved != null) ? Math.round(achieved / t.revenue * 100) : null,
-      fieldVisits: mv.filter(UMCore.isFieldVisit).length,
+      fieldVisits: UMCore.fieldVisitsOf(visits.filter(v => v && (v.date||'').slice(0,7) === m), rep).length,
       calls: mv.filter(v => v.callOnly).length,
       orders: mv.filter(v => v.orderTaken).length };
   });

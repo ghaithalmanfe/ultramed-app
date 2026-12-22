@@ -22,7 +22,7 @@ function visitsByClinic(){
 // vs (optional): this clinic's visits in the list's order, grouped once by the caller for every clinic (visitsByClinic)
 function clinicStats(c, vs){
   vs = vs || visits.filter(v=>v.clinicId===c.id);
-  const field = vs.filter(isFieldVisit);         // physical visits only
+  const field = UMCore.fieldVisitsOf(vs);         // physical visits only
   const orders = vs.filter(v=>v.orderTaken);     // includes remote orders
   const rev = vs.reduce((a,v)=>a+(v.orderTotal||0),0);
   const disc = vs.reduce((a,v)=>a+(v.orderDiscount||0),0);
@@ -397,7 +397,7 @@ function renderClinics(){
   const statFor = {};
   filtered.forEach(c=>{
     const vs = visits.filter(v=>v.clinicId===c.id);
-    const field = vs.filter(isFieldVisit).length; // true field visits only
+    const field = UMCore.fieldVisitsOf(vs).length; // true field visits only
     const calls = vs.filter(v=>v.callOnly).length;
     const last = vs.length ? vs.map(v=>v.date).sort().slice(-1)[0] : null;
     statFor[c.id] = {total:field, calls, last, daysSince: last?daysBetween(last, todayStr()):null};

@@ -1607,7 +1607,7 @@ function renderClinicAnalysis(){
     const ids = new Set(members.map(m2=>m2.id));
     const ofCard = members.length === 1 ? (vByC.get(members[0].id) || []) : visits.filter(v=>ids.has(v.clinicId)); // (a family's in the list's order, as before)
     const vs = ofCard.filter(v=>v.date>=mStart && v.date<=today);
-    const fieldN = vs.filter(v=>UMCore.isFieldVisit(v)).length;
+    const fieldN = UMCore.fieldVisitsOf(vs).length;
     const callsN = vs.filter(v=>v.callOnly).length;
     const lastAll = ofCard.slice().sort((a,b2)=>b2.date.localeCompare(a.date));
     const lastV = lastAll[0] || null;

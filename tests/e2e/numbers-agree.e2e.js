@@ -71,6 +71,7 @@ const PPL = [G, M, R];
       const field = all.filter(x => one(x) && (sup || x.rep === who || x.withReps.includes(who))), led = month.filter(one);   // on a joint visit both were there; the order is its lead's
       return { visits: field.length, conv: led.length ? Math.round(led.filter(x => x.order).length / led.length * 100) : 0, logged: Math.round(month.reduce((s, x) => s + x.total, 0) * 100), orders: month.filter(x => x.order).length }; };
 
+    const ppl = await js('REPS'), personVisits = (m, p) => recs.filter(x => x.date.startsWith(m) && !x.remote && x.id !== 'n2' && (x.rep === p || x.withReps.includes(p))).length;
     // every month, the 1st to its last day
     const bad = [];
     for(const m of MONTHS){
@@ -94,6 +95,7 @@ const PPL = [G, M, R];
       await js(`renderMonthClose('${m}')`); const close = await words('#modalSheet, .modal-sheet, #modalBody, .modal');
       const ach = close.map((x, i) => /Achieved \(ERP\)$/.test(x) && / KD$/.test(close[i + 1]) ? cents(close[i + 1]) : null).filter(x => x != null);
       put('month report sales', ach.reduce((a, b) => a + b, 0), want);
+      put('month report visits', (await js(`monthCloseData('${m}').map(r => r.fieldVisits)`)).join(), (sup ? ppl : [who]).map(p => personVisits(m, p)).join());
       if(m < '2026-09') continue;   // the main screen shows the running month and the one before
       await js(`closeModal(); switchView('today'); msShowMonth('${m}')`); await js('msWhenReady()');
       const home = await words('#view-today');
@@ -119,6 +121,8 @@ const PPL = [G, M, R];
     await js(`closeModal(); switchView('calendar'); calRangePreset('month')`); w = await words('#view-calendar');
     put('visits', 'calendar', +near(w, 'Visits', -1)); put('conversion', 'calendar', parseInt(near(w, 'Conversion', -1)));
     await js(`switchView('clanalysis')`); w = await words('#view-clanalysis');
+    if(!sup){ await js(`_kpiRep = '${who}'; openKpiScorecard()`); const kp = await words('#modalSheet, .modal-sheet, #modalBody, .modal');
+      put('visits', 'KPI scorecard', parseInt((kp.join(' ').match(/a day \((\d+) in/) || [])[1])); await js('closeModal()'); }
     put('days left', 'clinic analysis', parseInt(w.find(x => /working days? left/.test(x))));
     if(!sup) put('sales', 'clinic analysis', cents(near(w, 'ACHIEVED', -1) || near(w, /^Achieved$/i, -1)));
     if(sup){
