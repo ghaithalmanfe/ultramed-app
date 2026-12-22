@@ -116,6 +116,11 @@ files.forEach((f, i) => f.rows.slice(0, 7).forEach((r, k) => { const x = (((i * 
     await js(`switchView('reports'); setReportRange(30)`);
     put('sales', 'report', cents(await text('repRevenue'))); put('visits', 'report', +(await text('repVisits')));
     if(sup) put('overdue', 'report', +(await text('repOverdue')));
+    // from visit to invoice: the visits of every other card, the orders of the conversion, never more invoices than orders
+    const fn = await page.evaluate(() => [...document.querySelectorAll('#repFunnel .fn-card')].map(c => [c.dataset.rep, ...[...c.querySelectorAll('.fn-r b')].map(b => +b.textContent), (c.querySelector('.fn-x') || { innerText: '' }).innerText.match(/\d+/g) || []]));
+    const fnBad = fn.filter(([p, n, o, i, open]) => { const led = recs.filter(x => x.date.startsWith(N) && x.rep === p && !x.remote && x.id !== 'n2');
+      return n !== personVisits(N, p) || o !== led.filter(x => x.order).length || i + open.reduce((a, x) => a + +x, 0) !== o; });
+    check(`${tag}: from visit to invoice — each person's visits, orders, invoiced + waiting + not invoiced add up`, fn.length === (sup ? ppl.length : 1) && !fnBad.length, fn);
     await js(`setReportRange(9999)`); await js(`setReportRange(30)`);
     await js('openVisitLog(); setVisitLogRange && setVisitLogRange(30)').catch(() => {}); w = await words('#modalSheet, .modal-sheet, #modalBody, .modal');
     put('visits', 'visit log', +near(w, 'Field visits', 1));

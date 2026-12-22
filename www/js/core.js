@@ -2450,7 +2450,7 @@
   // The first two are the conversion every screen shows; phone orders are not visits and stay out.
   function orderFunnel(data, opts){
     opts = opts || {};
-    var links = Object.create(null); orderInvoices(data, opts).forEach(function(l){ links[l.id] = l; });
+    var links = Object.create(null); (opts.links ? Array.from(opts.links.values()) : orderInvoices(data, opts)).forEach(function(l){ links[l.id] = l; }); // links: a caller's own pass, one for everyone
     var led = fieldVisitsOf((data.visits || []).filter(function(v){ return (!opts.from || v.date >= opts.from) && (!opts.to || v.date <= opts.to) && (!opts.rep || opts.rep === 'all' || v.rep === opts.rep); }));
     var out = { visits: led.length, orders: 0, invoiced: 0, waiting: 0, none: 0, conversion: null, days: null }, sum = 0;
     led.forEach(function(v){ if(!v.orderTaken) return; out.orders++; var l = links[v.id]; out[l ? l.status : 'waiting']++; if(l && l.days != null) sum += l.days; });

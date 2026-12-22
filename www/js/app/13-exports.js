@@ -1145,7 +1145,9 @@ function visitTypeLabel(v){
 }
 function rowsToCsv(rows){ return rows.map(r=>r.map(csvEscape).join(',')).join('\n'); }
 function buildVisitsCSV(range){
-  const rows = [['Date','Rep','Joint With','Type','Channel','Clinic','Class','Contacts Seen','Order #','Products Discussed','Order Items','Subtotal (KD)','Discount %','Discount (KD)','Net Total (KD)','Order Notes','No-Order Reason','Next Follow-up','Visit Notes','Prescription pads given','Prescription pads detail']];
+  const rows = [['Date','Rep','Joint With','Type','Channel','Clinic','Class','Contacts Seen','Order #','Products Discussed','Order Items','Subtotal (KD)','Discount %','Discount (KD)','Net Total (KD)','Order Notes','No-Order Reason','Next Follow-up','Visit Notes','Prescription pads given','Prescription pads detail','Invoice status','Invoice No.','Invoice date','Invoiced (KD)']];
+  const links = orderLinks(), invCells = v => { const l = v.orderTaken ? links.get(v.id) : null; // sales are the invoices: which one this order became
+    return !l ? ['', '', '', ''] : l.status === 'invoiced' ? ['Invoiced', l.docs.map(d => d.doc).join('; '), l.docs[0].date, l.net.toFixed(3)] : [l.status === 'none' ? 'Not invoiced' : 'Waiting', '', '', '']; };
   const base = visibleVisits(); // reps export only their own book
   const inRange = range ? UMCore.filterVisitsByRange(base, range.from, range.to) : base;
   // The export must MATCH the statistics: double-saved duplicates collapse
@@ -1165,18 +1167,21 @@ function buildVisitsCSV(range){
     const pads = rxPadsOf(v), padsCell = pads || '', padsDetail = pads ? rxTextOf(v, c) : '';
     const orders = v.orders||[];
     if(orders.length===0){
-      rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', seen, '', prodNames, '', '', '', '', '0.000', '', v.noOrderReason||'', v.nextFollowUp||'', v.notes||'', padsCell, padsDetail]);
+      rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', seen, '', prodNames, '', '', '', '', '0.000', '', v.noOrderReason||'', v.nextFollowUp||'', v.notes||'', padsCell, padsDetail].concat(invCells(v)));
     } else {
       orders.forEach((o,i)=>{
         const items = (o.items||[]).map(it=>orderItemName(it)+' x'+it.qty).join('; ');
-        rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', i===0?seen:'', i+1, i===0?prodNames:'', items, (o.gross||0).toFixed(3), o.discountPct||0, (o.discountAmount||0).toFixed(3), (o.total||0).toFixed(3), o.notes||'', '', i===0?(v.nextFollowUp||''):'', i===0?(v.notes||''):'', i===0?padsCell:'', i===0?padsDetail:'']);
+        rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', i===0?seen:'', i+1, i===0?prodNames:'', items, (o.gross||0).toFixed(3), o.discountPct||0, (o.discountAmount||0).toFixed(3), (o.total||0).toFixed(3), o.notes||'', '', i===0?(v.nextFollowUp||''):'', i===0?(v.notes||''):'', i===0?padsCell:'', i===0?padsDetail:''].concat(i===0?invCells(v):['','','','']));
       });
     }
   });
   return rows;
 }
 function buildClinicsCSV(){
-  const rows = [['Clinic','Rep','Class','Account Type','Working Model','New Customer','Total Visits','Calls','Orders','Sales (KD)','Last Visit','Next Follow-up','Status','Contact','Phone','Doctors','No-sales Reason','Profile Notes']];
+  const rows = [['Clinic','Rep','Class','Account Type','Working Model','New Customer','Total Visits','Calls','Orders','Sales — ERP invoices (KD)','Orders logged (KD)','Last Visit','Next Follow-up','Status','Contact','Phone','Doctors','No-sales Reason','Profile Notes']];
+  const erpBy = Object.create(null); // each clinic's invoices in the sales files uploaded, returns taken off
+  UMCore.erpAttributedRows(digestData()).forEach(x => { if(x.clinicId) erpBy[x.clinicId] = (erpBy[x.clinicId] || 0) + x.r.net; });
+  const anyErp = erpPeriods().length > 0;
   clinics.filter(c=>canViewClinic(c)).forEach(c=>{
     const docStr = (c.doctors||[]).map(d=>d.name+(d.title?' ('+d.title+')':'')).join('; ');
     // Compute from the visit log itself — c.lastVisit can go stale when a
@@ -1187,7 +1192,7 @@ function buildClinicsCSV(){
     const callCount = vs.filter(v=>v.callOnly).length;
     const orderCount = vs.filter(v=>v.orderTaken).length;
     const rev = vs.reduce((s,v)=>s+(v.orderTotal||0),0);
-    rows.push([c.name, c.rep||'', c.cls||'', c.account||'', clinicIsRx(c)?(clinicIsDirect(c)?'Prescription + Direct sales':'Prescription'):clinicIsDirect(c)?'Direct sales':'', c.isNew?'Yes':'No', fieldCount, callCount, orderCount, rev.toFixed(3), lastVisit||'', c.nextFollowUp||'', followStatus(c.nextFollowUp), c.contact||'', c.phone||'', docStr, c.noSaleReason||'', c.profileNotes||'']);
+    rows.push([c.name, c.rep||'', c.cls||'', c.account||'', clinicIsRx(c)?(clinicIsDirect(c)?'Prescription + Direct sales':'Prescription'):clinicIsDirect(c)?'Direct sales':'', c.isNew?'Yes':'No', fieldCount, callCount, orderCount, anyErp ? (erpBy[c.id] || 0).toFixed(3) : '', rev.toFixed(3), lastVisit||'', c.nextFollowUp||'', followStatus(c.nextFollowUp), c.contact||'', c.phone||'', docStr, c.noSaleReason||'', c.profileNotes||'']);
   });
   return rows;
 }
@@ -1199,11 +1204,12 @@ function buildTasksCSV(range){
   return rows;
 }
 function buildScorecardCSV(range){
-  const rows = [['Rep','Visits','Orders','Sales (KD)','Conversion %','Clinics Covered','Assigned Clinics','Coverage %','Priority Covered','Priority Assigned','Priority Coverage %','Overdue Follow-ups','Tasks Done','Tasks Total']];
+  const rows = [['Rep','Visits','Orders','Sales — ERP invoices (KD)','Orders logged (KD)','Orders invoiced','Conversion %','Clinics Covered','Assigned Clinics','Coverage %','Priority Covered','Priority Assigned','Priority Coverage %','Overdue Follow-ups','Tasks Done','Tasks Total']];
   (currentUser.role==='supervisor' ? REPS : [currentUser.name]).forEach(r=>{
     // no range = everything (the export sheet's own choice), never the Report tab's current window
     const s = UMCore.computeRepScore(r, {visits: range ? UMCore.filterVisitsByRange(visits, range.from, range.to) : visits, clinics, tasks, today: todayStr()});
-    rows.push([s.rep, s.visits, s.orders, s.revenue.toFixed(3), s.conversion, s.covered, s.assignedCount, s.coveragePct, s.priorityCovered, s.priorityAssignedCount, s.priorityPct, s.overdue, s.tasksDone, s.tasksTotal]);
+    const erp = erpRevenueForRange(range ? range.from : null, range ? range.to : null, r), fnl = UMCore.orderFunnel(orderData(), { from: range && range.from, to: range && range.to, rep: r, links: orderLinks() });
+    rows.push([s.rep, s.visits, s.orders, erp != null ? erp.toFixed(3) : '', s.revenue.toFixed(3), fnl.invoiced, s.conversion, s.covered, s.assignedCount, s.coveragePct, s.priorityCovered, s.priorityAssignedCount, s.priorityPct, s.overdue, s.tasksDone, s.tasksTotal]);
   });
   return rows;
 }

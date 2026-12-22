@@ -232,6 +232,46 @@ function renderCoach(mtd){
     </div>`;
   }).join('') + `</div></div>`;
 }
+// ---- From visit to invoice (the owner's rule of 22 Dec) ----
+// Orders say what was discussed and that a visit turned into an order; sales stay the ERP files' alone. One pass of
+// UMCore.orderInvoices for the data as it is now, shared by the report, the visit log and the exports (kept 3 s: a visit edited in place is read again).
+let _ordLinks = null;
+function orderData(){ return Object.assign(digestData(), { products }); }
+function orderLinks(){
+  const k = [visits, erpSales, clinics, erpMap, products, todayStr(), visits.length];
+  if(!_ordLinks || _ordLinks.k.some((x, i) => x !== k[i]) || Date.now() - _ordLinks.at > 3000) _ordLinks = { k, map: new Map(UMCore.orderInvoices(orderData()).map(l => [l.id, l])), at: Date.now() };
+  return _ordLinks.map;
+}
+function orderLinkText(l){
+  if(!l) return '';
+  if(l.status === 'invoiced') return `Invoiced ${money(l.net)} · ${l.docs.map(d => d.doc).join(', ')} · ${fmtDate(l.docs[0].date)}`;
+  return l.status === 'none' ? `No invoice within ${UMCore.ORDER_INVOICE_DAYS} days` : 'Waiting for the invoice';
+}
+function orderLinkHTML(l){
+  if(!l) return '';
+  const c = l.status === 'invoiced' ? 'ok' : l.status === 'none' ? 'no' : 'wait';
+  return `<div class="ord-link ${c}">${I(c === 'ok' ? 'check' : c === 'no' ? 'alert' : 'clock')}<span>${esc(orderLinkText(l))}</span></div>`;
+}
+function renderOrderFunnel(){
+  const el = document.getElementById('repFunnel'); if(!el) return;
+  const b = reportRangeBounds(), links = orderLinks(), data = orderData(), base = reportVisitsBase(), sup = currentUser.role === 'supervisor';
+  const people = reportRepFilter !== 'all' ? [reportRepFilter] : sup ? REPS : [currentUser.name];
+  const rows = people.map(r => ({ r, f: UMCore.orderFunnel(data, { from: b.from, to: b.to, rep: r, links }), n: UMCore.fieldVisitsOf(base, r).length })); // n: the visits every other card counts for her, a joint one included
+  const seg = (n, of, c, w) => `<div class="fn-r"><span>${w}</span><i><u class="${c}" style="width:${of ? Math.max(n ? 3 : 0, Math.round(n / of * 100)) : 0}%"></u></i><b>${n}</b></div>`;
+  el.innerHTML = rows.map(({ r, f, n }) => `<div class="fn-card" data-rep="${esc(r)}">${people.length > 1 ? `<div class="fn-h"><b data-notr>${esc(r)}</b></div>` : ''}
+    ${seg(n, n, 'v', 'Visits')}${seg(f.orders, n, 'o', 'Orders')}${seg(f.invoiced, n, 'i', 'Invoiced')}
+    ${f.waiting || f.none ? `<button class="fn-x" onclick="openOrdersOpen('${jsArg(r)}')">${f.waiting ? `<span class="ord-link wait">${I('clock')}<span>${f.waiting} waiting</span></span>` : ''}${f.none ? `<span class="ord-link no">${I('alert')}<span>${f.none} not invoiced</span></span>` : ''}</button>` : ''}</div>`).join('');
+}
+// The orders of one person with no invoice yet, the oldest first.
+function openOrdersOpen(rep){
+  const b = reportRangeBounds(), links = orderLinks(), by = new Map(visits.map(v => [v.id, v]));
+  const led = new Set(UMCore.fieldVisitsOf(reportVisitsBase().filter(v => v.rep === rep)).map(v => v.id));
+  const list = [...links.values()].filter(l => l.rep === rep && l.status !== 'invoiced' && led.has(l.id) && UMCore.inRange(l.date, b.from, b.to)).sort((x, y) => x.date < y.date ? -1 : 1);
+  showModal(`<h3 style="margin-top:0;">${I('cart')} Orders with no invoice yet</h3>
+    ${list.map(l => { const v = by.get(l.id) || {}; return `<div class="card" style="margin-bottom:8px;"><div class="row-between"><b dir="auto">${esc(clinicNameOf(l.clinicId, v))}</b><span>${fmtDate(l.date)}</span></div>
+      <div style="font-size:12.5px; color:var(--muted); margin:4px 0;" dir="auto">${esc((v.orderItems || []).slice(0, 3).map(orderItemName).join(', '))}</div>${orderLinkHTML(l)}</div>`; }).join('') || '<div class="empty">Every order has its invoice.</div>'}
+    <button class="btn" onclick="closeModal()">Done</button>`);
+}
 function renderReports(){
   // the month's lines of everyone, once for the whole screen: the coach, each person's target row and the team's (each
   // of them worked them out again before — about a second on a slower phone with a heavy year, v126 speed)
@@ -324,6 +364,7 @@ function renderReports(){
       <div class="bar-track"><div class="bar-fill coral" style="width:${Math.round(c/max*100)}%;"></div></div>
     </div>`).join('');
   }
+  renderOrderFunnel();
   renderCharts();
   renderScorecards(mtd);
 }
@@ -1426,11 +1467,10 @@ function renderCharts(){
   }
   // 2) revenue by rep — a rep sees her own bar only; the supervisor's chart honours the rep chip like every other card
   const repList = currentUser.role==='supervisor' ? REPS : [currentUser.name];
-  const repBars = repList.map((r,i)=>{
-    const vs = rv.filter(v=>v.rep===r);
-    return {l:r.replace('Dr. ',''), v:vs.reduce((a,v)=>a+(v.orderTotal||0),0), t:'', c:CHART_COLORS[i]};
+  const rb_ = reportRangeBounds(), repBars = repList.map((r,i)=>{
+    const erp = erpRevenueForRange(rb_.from, rb_.to, r); // sales: the ERP invoices, the figure of every other card
+    return {l:r.replace('Dr. ',''), v:erp || 0, t:erp == null ? '—' : amt2(erp), c:CHART_COLORS[i]};
   });
-  repBars.forEach(b=>b.t=amt2(b.v, 0));
   // 3) order vs no order donut
   const won = rv.filter(v=>v.orderTaken).length, lost = rv.length-won;
   // 4) top brands by revenue
