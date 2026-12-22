@@ -2396,6 +2396,68 @@
   // as matching every line, without the wait on a year of files.
   // A pass kept per data state (erpShareKept) gives its own list — the same lines, worked out once for that state; it is
   // only read (fresh: worked out here all the same).
+  // ---- An order and its invoice (the owner's rule of 22 Dec) ----
+  // An order logged on a visit says what was discussed and that the visit turned into an order; the sale itself is the
+  // invoice. For each order (a visit or a phone order at a clinic) this finds the invoices of the same clinic dated
+  // from the order's day to ORDER_INVOICE_DAYS later that carry an ordered product, or failing that an ordered brand.
+  // An invoice belongs to ONE order: the one that names its product, not invoiced yet, the latest first.
+  //   invoiced  – at least one invoice found
+  //   none      – the sales files cover every one of those days and there is no such invoice
+  //   waiting   – the days are not over, or no sales file covers them yet
+  // Nothing here is a sales figure: achieved sales stay monthAchievement's, from the files alone.
+  // data: digestData() + products [{id, _key, name, brand}]; opts {from, to, rep, days}.
+  var ORDER_INVOICE_DAYS = 30;
+  function orderInvoices(data, opts){
+    opts = opts || {};
+    var span = opts.days || ORDER_INVOICE_DAYS, today = data.today, prod = Object.create(null);
+    (data.products || []).forEach(function(p){ if(p.id != null) prod[p.id] = p; if(p._key != null) prod[p._key] = p; });
+    var orders = [], byClinic = Object.create(null);
+    (data.visits || []).forEach(function(v){
+      if(!v || !v.orderTaken || !v.date) return;
+      var names = Object.create(null), brands = Object.create(null);
+      (v.orders && v.orders.length ? [].concat.apply([], v.orders.map(function(o){ return o.items || []; })) : v.orderItems || []).forEach(function(it){
+        var p = prod[it.productId], n = productNameKey(p ? p.name : it.name), b = normBrand(p ? p.brand : it.brand || '');
+        if(n) names[n] = 1; if(b) brands[b] = 1; });
+      var o = { id: v.id, visit: v, rep: v.rep, clinicId: v.clinicId || null, date: v.date, until: addDaysStr(v.date, span), total: Number(v.orderTotal) || 0, names: Object.keys(names), brands: brands, docs: [] };
+      orders.push(o); if(o.clinicId) (byClinic[o.clinicId] || (byClinic[o.clinicId] = [])).push(o);
+    });
+    var inv = Object.create(null), list = [];
+    if(orders.length) erpAttributedRows(data).forEach(function(x){
+      var r = x.r; if(!x.clinicId || !byClinic[x.clinicId] || r.type === 'return' || !(r.net > 0)) return;
+      var k = x.clinicId + '|' + r.doc, i = inv[k] || (list.push(inv[k] = { doc: r.doc, date: r.date, clinicId: x.clinicId, net: 0, names: Object.create(null), brands: Object.create(null) }), inv[k]);
+      i.net += r.net; var n = productNameKey(r.product), b = normBrand(r.brand); if(n) i.names[n] = 1; if(b) i.brands[b] = 1;
+    });
+    list.sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : a.doc < b.doc ? -1 : 1; }).forEach(function(i){
+      var best = null, bs = 0, has = Object.keys(i.names);
+      byClinic[i.clinicId].forEach(function(o){
+        if(i.date < o.date || i.date > o.until) return;
+        var same = o.names.some(function(n){ return i.names[n] || (n.length > 5 && has.some(function(h){ return h.length > 5 && ((' ' + h + ' ').indexOf(' ' + n + ' ') >= 0 || (' ' + n + ' ').indexOf(' ' + h + ' ') >= 0); })); });
+        var sc = same ? 4 : Object.keys(o.brands).some(function(b){ return i.brands[b]; }) ? 1 : 0;
+        if(!sc) return;
+        if(!o.docs.length) sc += 2;
+        if(!best || sc > bs || (sc === bs && (o.date > best.date || (o.date === best.date && (o.visit.ts || 0) > (best.visit.ts || 0))))){ best = o; bs = sc; }
+      });
+      if(best) best.docs.push({ doc: i.doc, date: i.date, net: erpR3(i.net), by: bs >= 4 ? 'product' : 'brand' });
+    });
+    var spans = erpPeriodsOf(data.erpSales).map(function(p){ return { from: p.from, to: p.to > today ? today : p.to }; }).sort(function(a, b){ return a.from < b.from ? -1 : 1; });
+    var covered = function(a, b){ var d = a; spans.forEach(function(s){ if(s.from <= d && s.to >= d) d = addDaysStr(s.to, 1); }); return d > b; };
+    return orders.filter(function(o){ return (!opts.from || o.date >= opts.from) && (!opts.to || o.date <= opts.to) && (!opts.rep || opts.rep === 'all' || o.rep === opts.rep); }).map(function(o){
+      var n = o.docs.length;
+      return { id: o.id, rep: o.rep, clinicId: o.clinicId, date: o.date, total: o.total, docs: o.docs, net: erpR3(o.docs.reduce(function(a, d){ return a + d.net; }, 0)),
+        status: n ? 'invoiced' : o.clinicId && covered(o.date, o.until) ? 'none' : 'waiting', days: n ? daysBetween(o.date, o.docs[0].date) : null, until: o.until }; });
+  }
+  // How far each person's visits went: field visits she led -> those that ordered -> those whose order was invoiced.
+  // The first two are the conversion every screen shows; phone orders are not visits and stay out.
+  function orderFunnel(data, opts){
+    opts = opts || {};
+    var links = Object.create(null); orderInvoices(data, opts).forEach(function(l){ links[l.id] = l; });
+    var led = fieldVisitsOf((data.visits || []).filter(function(v){ return (!opts.from || v.date >= opts.from) && (!opts.to || v.date <= opts.to) && (!opts.rep || opts.rep === 'all' || v.rep === opts.rep); }));
+    var out = { visits: led.length, orders: 0, invoiced: 0, waiting: 0, none: 0, conversion: null, days: null }, sum = 0;
+    led.forEach(function(v){ if(!v.orderTaken) return; out.orders++; var l = links[v.id]; out[l ? l.status : 'waiting']++; if(l && l.days != null) sum += l.days; });
+    if(out.visits) out.conversion = Math.round(out.orders / out.visits * 100);
+    if(out.invoiced) out.days = Math.round(sum / out.invoiced);
+    return out;
+  }
   function erpAttributedRows(data, fresh){
     var es = data.erpSales, clinics = data.clinics || [], sh = erpShareOf(data), ctx = sh ? null : erpCtxOf(es), rows = [];
     if(sh && sh.attributed && !fresh) return sh.attributed();
@@ -8714,7 +8776,7 @@
     parseTargetsFile, readXlsx, parseDsrTargets, normBrand,
     normDoctorName, splitDoctorNames, dedupeDoctors, mergeDoctorLists, merge3Record, mergeDoctorLists3, mergeDayPlans3, mergeRecycleBin, mergeRecycleBin3, mergeKeyed3, recordHash, deviceCopyDiff, mergePhotos3, sameFirstName,
     unionDoctorsById, possibleDuplicateDoctors, cleanDayPlans, clinicDupKey, possibleDuplicateClinics, clinicNameCompare, mergeDoctorPair, distinctPair, fitsBytes, snapshotPayload, fillSnapThumbs, trimTeamThumbs,
-    unpackErpRows, erpPeriodsOf, erpRevenueRange, erpMtd, erpMonthLines, erpShare, erpShareKept, erpStateKey, erpClinicIndex, erpRowsIn, erpPrepClinics, erpMatcher, erpCtxOf, erpWinsInRange, monthCustomerSales, centsSplit, clinicsMissingFromBackups, clinicNamesFromTasks, erpAddClinicMoves, lostDoctors, crossInvoices, weeklyReport, weeklyHighlights, weeklyStory, weeklyPages, valuePerPerson, clinicInvoices, discountSummary, addDaysStr, arDinar, foldProducts, storyGate, teamSalesLikeForLike, isInternalAccount, monthlyTrend, catalogGaps, productDuplicates, productDuplicatesReport, productNameKey, productGtin, erpProductFacts, productVocab, productLookalikes, productAddCheck, targetOf, kpiScorecard, isGovClinic, KPI_DEFAULTS, KPI_ITEMS, erpAttributedRows, monthAchievement, teamAchievement, dailyDigest,
+    unpackErpRows, erpPeriodsOf, erpRevenueRange, erpMtd, erpMonthLines, erpShare, erpShareKept, erpStateKey, erpClinicIndex, erpRowsIn, erpPrepClinics, erpMatcher, erpCtxOf, erpWinsInRange, monthCustomerSales, centsSplit, clinicsMissingFromBackups, clinicNamesFromTasks, erpAddClinicMoves, lostDoctors, crossInvoices, weeklyReport, weeklyHighlights, weeklyStory, weeklyPages, valuePerPerson, clinicInvoices, orderInvoices, orderFunnel, ORDER_INVOICE_DAYS, discountSummary, addDaysStr, arDinar, foldProducts, storyGate, teamSalesLikeForLike, isInternalAccount, monthlyTrend, catalogGaps, productDuplicates, productDuplicatesReport, productNameKey, productGtin, erpProductFacts, productVocab, productLookalikes, productAddCheck, targetOf, kpiScorecard, isGovClinic, KPI_DEFAULTS, KPI_ITEMS, erpAttributedRows, monthAchievement, teamAchievement, dailyDigest,
     monthWorkdays, execDashboard, execWeek, execDrill, planVisitKeys, homeWeeks, homeVisitDays, homeForecastDays, homeKpiMonths,
     visitMonth, visitHome, visitsPartition, visitsAssemble, visitsArchKey, visitsStrayIds, settlePhotoMarks, settlePhotoMark, VISITS_ARCH_PREFIX,
     erpRowsKey, erpSplitForStorage, erpChunkRows, erpChunkKeys, erpAssemble, erpMergeIndex, erpEnforceNoOverlap, ERP_CHUNK_ROWS, ERP_CHUNK_BYTES,

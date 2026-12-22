@@ -198,8 +198,8 @@ function seed(){
     return { amount: bestMonthRevenue('Mariam').amount, sales: n('sales'), goal: n('of-target') }; });
   check('target: says how it is computed — the month figure of the Today card, working days to the ERP cut-off, the pace, what is needed',
     JSON.stringify(tgt.why) === JSON.stringify(['Achieved 1,000.000 KD of the 10,000.000 KD target (10%) — ERP sales files to Nov 9.',
-      'Working days (Sun–Thu) to the ERP cut-off: 7 of 22. An even pace would be 3,181.820 KD (32%) by then.',
-      'Pace: 31% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.860 KD.',
+      'Working days (Sun–Thu) to the ERP cut-off: 7 of 22. An even pace would be 3,181.818 KD (32%) by then.',
+      'Pace: 31% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.857 KD.',
       'To reach the target: 600.000 KD a working day over the 15 working days left.']) && todayFig.amount === 1000 && todayFig.sales === 1000 && todayFig.goal === 10000, { why: tgt.why, todayFig });
   check('customers: invoiced sales on the same days of last month (ERP only) — a channel, an internal account, a small buyer and a −4% are not listed',
     JSON.stringify(byId(c, 'drop:Mariam:2026-11').items) === JSON.stringify(['Amberline Clinic — 100.000 KD vs 800.000 KD (−88%)']) &&

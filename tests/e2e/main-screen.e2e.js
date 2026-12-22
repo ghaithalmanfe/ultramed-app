@@ -166,7 +166,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
   check('Team: each person\'s ▲/▼ against the same days last month = the growth her own screen gives (execDashboard for her) = the team\'s byPerson',
     truth.reps.every(r => truth.growth[r] != null && s.growth[r] === truth.growth[r] && truth.growth[r] === truth.ownGrowth[r]) && truth.reps.every(r => new RegExp(r.replace(/[.]/g, '\\.') + ' \\d+% [^]*?[▲▼] ' + Math.abs(truth.growth[r]) + '% vs the same days last month').test(s.target)),
     { shown: s.growth, team: truth.growth, own: truth.ownGrowth });
-  const bTxt = b => b.pct != null ? `${amt(b.achieved)} KD of ${amt(b.goal)} KD` + (Math.round(b.net * 100) !== Math.round(b.achieved * 100) ? ` · sold in all ${amt(b.net)} KD` : '') : null;
+  const bTxt = b => b.pct != null ? `${amt(b.achieved)} KD of ${amt(b.goal)} KD` + (Math.round(b.net * 1000) !== Math.round(b.achieved * 1000) ? ` · sold in all ${amt(b.net)} KD` : '') : null;
   check('Team: the brand rows = execDashboard.byBrand — the percentage over what the people with that brand\'s target sold of it ÷ their targets (achieved of goal)',
     truth.brands.length >= 3 && s.brands.length === truth.brands.length && truth.brands.every((b, i) => s.brands[i].brand === b.brand && s.brands[i].pct === b.pct && s.brands[i].s === bTxt(b)),
     { shown: s.brands, dashboard: truth.brands });
@@ -269,7 +269,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
     targets['Dr. Ghaith'] = JSON.parse(keep); renderToday(); await msWhenReady();
     return { rows, how, D: D.byBrand.rows.filter(b => b.net || b.target).slice(0, 5).map(b => ({ brand: b.brand, pct: b.pct, achieved: b.achieved, goal: b.goal, net: b.net })) };
   })) || { rows: [], D: [], how: '' };
-  const bxSold = bx.D.filter(b => Math.round(b.net * 100) !== Math.round(b.achieved * 100));
+  const bxSold = bx.D.filter(b => Math.round(b.net * 1000) !== Math.round(b.achieved * 1000));
   check('A brand Dr. Ghaith sells with no target of his: its row is what the people with its target sold ÷ their targets, and what everyone sold is said beside it ("sold in all") — as execDashboard.byBrand',
     bx.D.length >= 3 && bxSold.length >= 1 && bx.rows.length === bx.D.length && bx.D.every((b, i) => bx.rows[i].brand === b.brand && bx.rows[i].pct === b.pct && bx.rows[i].s === bTxt(b))
       && bxSold.every(b => b.pct === Math.round(b.achieved / b.goal * 100) && b.pct !== Math.round(b.net / b.goal * 100) || b.achieved / b.goal === b.net / b.goal),
@@ -385,8 +385,8 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
   }
   check('Rep: no horizontal page scroll at 360, 390, 768, 1024, 1280 and 1440 px', over2.length === 0, over2);
   check('Rep: no figure spills out of its box at any of those widths', spill2.length === 0, spill2.slice(0, 3));
-  check('Rep (English, phone): her target card and figures in the picture\'s words — achieved over the target, remaining, N Work Days Left, the amount a day (whole KWD of the same figures), the forecast % with its amount and "estimate"',
-    wrap2.length === 0 && rep.remaining != null && new RegExp(whole(rep.ofTarget) + ' KWD ' + whole(rep.sales) + ' ' + whole(rep.remaining) + ' KWD Remaining \\d+ Work Days? Left ' + whole(rep.perday) + ' KWD / Day').test(rep.view)
+  check('Rep (English, phone): her target card and figures in the picture\'s words — achieved over the target, remaining, N Work Days Left, the amount a day (to the fils), the forecast % with its amount and "estimate"',
+    wrap2.length === 0 && rep.remaining != null && new RegExp(whole(rep.ofTarget) + ' KWD ' + amtRe(rep.sales) + ' ' + amtRe(rep.remaining) + ' KWD Remaining \\d+ Work Days? Left ' + amtRe(rep.perday) + ' KWD / Day').test(rep.view)
       && /Forecast \d+% ≈ [\d,]+ KWD estimate/.test(rep.view), { wrap2: wrap2.slice(0, 3), card: (rep.view.match(/Remaining[^]{0,160}/) || [''])[0] });
 
   // ======================= Arabic: right to left, no English left =======================

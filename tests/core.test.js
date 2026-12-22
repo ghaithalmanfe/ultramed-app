@@ -6286,3 +6286,43 @@ describe('a month runs from the 1st to its last day (owner\'s rule, every month)
     assert.equal(core.wholeMonthOf('2026-09-01', '2026-10-31'), null);
   });
 });
+
+describe('an order and its invoice (the owner\'s rule of 22 Dec: the sale is the invoice, the order is the visit\'s result)', () => {
+  const A = 'Mariam', SMN = 'Mariam Example', prods = [{ id: 'p1', name: 'Sonicare 4300', brand: 'Philips' }, { id: 'p2', name: 'Ortho Strip', brand: 'Intensiv' }];
+  const clinics = [{ id: 'c1', name: 'Amber Dental', rep: A, cls: 'A' }, { id: 'c2', name: 'Birch Dental', rep: A, cls: 'B' }];
+  const line = (d, doc, cust, prod, brand, net, type) => [d, doc, type || 0, prod, 1, net, net, 0, SMN, brand, cust, 'Clinics', 0, ''];
+  const order = (id, date, clinicId, pids, o) => Object.assign({ id, date, ts: Date.parse(date + 'T10:00:00'), rep: A, clinicId, orderTaken: true, orderTotal: 100, orders: [{ items: pids.map(p => ({ productId: p, qty: 1 })) }] }, o);
+  const run = (visits, rows, o) => core.orderInvoices({ today: (o && o.today) || '2026-11-30', visits, clinics, erpMap: {}, products: prods,
+    erpSales: { periods: [{ id: 'x', from: '2026-10-01', to: (o && o.to) || '2026-11-30', repMap: { [SMN]: A }, rows }] } }, o);
+  const by = l => Object.fromEntries(l.map(x => [x.id, x]));
+  test('the invoice of the same clinic and product within 30 days is the order\'s, to the fils', () => {
+    const l = by(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-10-04', 'S0', 'Amber Dental', 'Sonicare 4300', 'Philips', 9), line('2026-10-08', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 71.345), line('2026-10-08', 'S9', 'Birch Dental', 'Sonicare 4300', 'Philips', 5)]));
+    assert.deepEqual([l.a.status, l.a.net, l.a.days, l.a.docs.map(d => d.doc), l.a.docs[0].by], ['invoiced', 71.345, 3, ['S1'], 'product']);
+  });
+  test('day 30 counts, day 31 does not; a return or a free line is no invoice', () => {
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-11-04', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 50)])[0].status, 'invoiced');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-11-05', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 50)])[0].status, 'none');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-10-06', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', -50, 1), line('2026-10-06', 'S2', 'Amber Dental', 'Sonicare 4300', 'Philips', 0)])[0].status, 'none');
+  });
+  test('waiting while the days run or the files do not cover them; "none" only when they do', () => {
+    assert.equal(run([order('a', '2026-11-20', 'c1', ['p1'])], [])[0].status, 'waiting');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [], { to: '2026-10-20' })[0].status, 'waiting');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [])[0].status, 'none');
+  });
+  test('an invoice belongs to one order: its product before its brand, the order without one first, then the latest', () => {
+    const l = by(run([order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-10', 'c1', ['p2']), order('c', '2026-10-12', 'c1', ['p1'])],
+      [line('2026-10-13', 'S1', 'Amber Dental', 'Ortho Strip', 'Intensiv', 10), line('2026-10-13', 'S2', 'Amber Dental', 'Sonicare 4300', 'Philips', 20), line('2026-10-14', 'S3', 'Amber Dental', 'Sonicare 4300', 'Philips', 30)]));
+    assert.deepEqual(['a', 'b', 'c'].map(k => l[k].docs.map(d => d.doc).join()), ['S3', 'S1', 'S2']);
+  });
+  test('another product of the brand is "by brand"; another brand is not the order\'s invoice', () => {
+    const r = [line('2026-10-08', 'S1', 'Amber Dental', 'Brush heads', 'Philips', 10), line('2026-10-08', 'S2', 'Birch Dental', 'Floss', 'TePe', 10)];
+    const l = by(run([order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-05', 'c2', ['p1'])], r));
+    assert.deepEqual([l.a.docs[0].by, l.b.status], ['brand', 'none']);
+  });
+  test('the funnel: led field visits, those that ordered, those invoiced — a phone order and a double tap stay out, the parts add up', () => {
+    const v = (id, date, o) => Object.assign({ id, date, ts: Date.parse(date + 'T10:00:00'), rep: A, clinicId: 'c1' }, o);
+    const visits = [order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-06', 'c2', ['p1']), order('w', '2026-11-25', 'c2', ['p1']), order('ph', '2026-10-07', 'c1', ['p1'], { orderOnly: true }), v('n', '2026-10-08'), v('n2', '2026-10-08', { ts: Date.parse('2026-10-08T10:00:03') })];
+    const f = core.orderFunnel({ today: '2026-11-30', visits, clinics, erpMap: {}, products: prods, erpSales: { periods: [{ id: 'x', from: '2026-10-01', to: '2026-11-30', repMap: { [SMN]: A }, rows: [line('2026-10-06', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 5.005)] }] } }, { rep: A });
+    assert.equal(f.visits, 4); assert.equal(f.orders, 3); assert.equal(f.invoiced + f.waiting + f.none, f.orders); assert.equal(f.conversion, 75); assert.equal(f.waiting, 1);
+  });
+});

@@ -403,15 +403,15 @@ function seed(opts){
       /On pace · 94% of an even pace · 2 reps/.test(r.line || '') && !/Behind/.test(r.team || '') && /On pace/.test(r.home || ''), r);
     await ph.ctx.close();
 
-    // P5 — the home's forecast tile: Mariam 2,854 of 10,000 KD to Nov 9 = 89.7 % of an even pace (8,969.710 KD forecast)
+    // P5 — the home's forecast tile: Mariam 2,854 of 10,000 KD to Nov 9 = 89.7 % of an even pace (8,969.714 KD forecast)
     seed({ periods: [file('nov9b', '2026-11-09', [row('2026-11-02', 'SINV41', 'Amberline Clinic', 1854, MS), row('2026-11-03', 'SINV42', 'Birchwood Center', 1000, MS), row('2026-11-04', 'SINV43', 'Fernhill Center', 900, RS)])] });
     ph = await phone();
     await ph.boot(M, 'rep');
     const home = await ph.page.evaluate(() => { const t = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
       const out = { tile: t(document.querySelector('#msKpis [data-ms="forecast"]')), value: (document.querySelector('#msKpis [data-ms="forecast"]') || {}).dataset?.value, pace: t(document.querySelector('#msStatus .ms-stt')) };
-      msHow('sales'); out.how = (document.getElementById('modalInner').innerText.match(/8,969\.71 ÷ 10,000\.00 × 100 = \d+%/) || [null])[0]; closeModal(); return out; });
+      msHow('sales'); out.how = (document.getElementById('modalInner').innerText.match(/8,969\.714 ÷ 10,000\.000 × 100 = \d+%/) || [null])[0]; closeModal(); return out; });
     check('P5: the forecast tile prints on the side of the line its pace card states — "89%" beside "Behind pace" (89.7 % of an even pace), never "90%"; the ⓘ works it out the same way',
-      home.tile === '89%' && Number(home.value) === 8969.71 && home.pace === 'Behind pace' && home.how === '8,969.71 ÷ 10,000.00 × 100 = 89%', home);
+      home.tile === '89%' && Number(home.value) === 8969.714 && home.pace === 'Behind pace' && home.how === '8,969.714 ÷ 10,000.000 × 100 = 89%', home);
     await ph.ctx.close();
   }
 
