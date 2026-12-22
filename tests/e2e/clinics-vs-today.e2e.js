@@ -116,7 +116,7 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
   const a = await ach();
   check('fixture: October figures — Mariam 91 (65 at Dental 5 + 9 unlinked + 12 online + 5 ignored), Renova 30, Dr. Ghaith 50', a.m === 91 && a.r === 30 && a.g === 50, a);
   const tdy = await today();
-  check('Today card: Mariam 91.00 KD of 1,000.00 KD, Renova 30.00 KD, Team 121.00 KD (only people with a target)', /Mariam \d+% 91\.00 KD of 1,000\.00 KD/.test(tdy) && /Renova \d+% 30\.00 KD of 1,000\.00 KD/.test(tdy) && /121\.00 KD of 2,000\.00 KD/.test(tdy), tdy.slice(0, 400));
+  check('Today card: Mariam 91.000 KD of 1,000.000 KD, Renova 30.000 KD, Team 121.000 KD (only people with a target)', /Mariam \d+% 91\.000 KD of 1,000\.000 KD/.test(tdy) && /Renova \d+% 30\.000 KD of 1,000\.000 KD/.test(tdy) && /121\.000 KD of 2,000\.000 KD/.test(tdy), tdy.slice(0, 400));
 
   // ---- v119: a phone that already holds the sales files does not download them again ----
   check('first start: the sales files are downloaded', reads.some(k => /^erpRows:/.test(k)), reads.filter(k => /^erpRows:/.test(k)));
@@ -128,29 +128,29 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
   // ---- one rep: the card adds up to her Today figure ----
   let c = await clinicsCard(M);
   const bought = tileKD(c, /^Bought/), chan = tileKD(c, /Online \/ channels/), ign = kd(c.parts.ignored) || 0;
-  check('REPRO: Clinics card for Mariam — Bought + online / channels + ignored = her Today figure (91)', bought != null && chan != null && Math.round((bought + chan + ign) * 100) / 100 === 91, { bought, chan, ign, tiles: c.tiles });
+  check('REPRO: Clinics card for Mariam — Bought + online / channels + ignored = her Today figure (91)', bought != null && chan != null && Math.round((bought + chan + ign) * 1000) / 1000 === 91, { bought, chan, ign, tiles: c.tiles });
   const d8 = c.list.find(x => /^Dental 5 Clinic/.test(x.name));
-  check('REPRO: Dental 5 Clinic shows October only: 65.00 KD (no September invoice, no return of a September invoice)', !!d8 && kd(d8.row) === 65, d8);
+  check('REPRO: Dental 5 Clinic shows October only: 65.000 KD (no September invoice, no return of a September invoice)', !!d8 && kd(d8.row) === 65, d8);
   check('the card says which days it reads: this month, sales files to Oct 8 (as the Today card)', /This month/.test(c.sub) && /sales files to Oct 8/.test(c.sub), c.sub);
   check('reconciliation: clinics 74 + online / channels 12 + ignored accounts 5', kd(c.parts.clinics) === 74 && kd(c.parts.channels) === 12 && kd(c.parts.ignored) === 5, c.parts);
-  check('reconciliation total: 91.00 KD — the same figure as the Today screen', kd(c.parts.total) === 91 && /Today screen/.test(c.parts.total || ''), c.parts.total);
-  check('the Bought tile is the clinics line of the reconciliation (74.00 KD, 2 accounts)', bought === 74 && c.tiles.some(t => /^Bought/.test(t.l) && t.n === '2'), c.tiles);
-  check('the order typed in a visit is not called sales: the top tile says it is logged in visits', !c.top.some(t => /Total sales/.test(t)) && c.top.some(t => /500\.00 KD/.test(t) && /logged in visits/i.test(t)), c.top);
+  check('reconciliation total: 91.000 KD — the same figure as the Today screen', kd(c.parts.total) === 91 && /Today screen/.test(c.parts.total || ''), c.parts.total);
+  check('the Bought tile is the clinics line of the reconciliation (74.000 KD, 2 accounts)', bought === 74 && c.tiles.some(t => /^Bought/.test(t.l) && t.n === '2'), c.tiles);
+  check('the order typed in a visit is not called sales: the top tile says it is logged in visits', !c.top.some(t => /Total sales/.test(t)) && c.top.some(t => /500\.000 KD/.test(t) && /logged in visits/i.test(t)), c.top);
   // ---- everyone ----
   c = await clinicsCard('all');
   check('all: clinics 154 + online / channels 12 + ignored 5 = 171', kd(c.parts.clinics) === 154 && kd(c.parts.channels) === 12 && kd(c.parts.ignored) === 5 && kd(c.parts.total) === 171, c.parts);
   const pp = Object.fromEntries(c.people.map(x => [x.rep, kd(x.t)]));
   check('all: each person as on the Today screen — Mariam 91, Renova 30, Dr. Ghaith 50', pp[M] === 91 && pp[R] === 30 && pp[G] === 50, c.people);
-  check('all: says the Team line on the Today screen counts only team members with a sales target (121.00 KD)', /121\.00 KD/.test(c.team || '') && /team members with a sales target/.test(c.team || ''), c.team);
+  check('all: says the Team line on the Today screen counts only team members with a sales target (121.000 KD)', /121\.000 KD/.test(c.team || '') && /team members with a sales target/.test(c.team || ''), c.team);
   check('all: Dr. Ghaith (no sales target) — says only that the Today screen has no sales figure for him', /no sales target — no sales figure on the Today screen/.test((c.people.find(x => x.rep === G) || {}).t || ''), c.people);
   // a figure that would not match the Today screen is said, never claimed equal
   const offc = await page.evaluate(() => { const real = UMCore.monthAchievement; UMCore.monthAchievement = (...a) => { const b = real(...a); return Object.assign({}, b, { amount: b.amount + 1 }); };
     try{ setClinicRepFilter('Mariam'); renderClinicDash(); return bestMonthRevenue('Mariam').amount + ' | ' + document.getElementById('erpDashRecon').innerText.replace(/\s+/g, ' '); } finally { UMCore.monthAchievement = real; } });
-  check('a figure that differs from the Today screen is said, never claimed equal', /The Today screen shows 92\.00 KD/.test(offc) && /please report this difference/.test(offc) && !/the Today screen figure/.test(offc), offc);
+  check('a figure that differs from the Today screen is said, never claimed equal', /The Today screen shows 92\.000 KD/.test(offc) && /please report this difference/.test(offc) && !/the Today screen figure/.test(offc), offc);
   // ---- a rep sees her own ----
   await boot(M, 'rep');
   c = await clinicsCard();
-  check('as Mariam: her card adds up to 91.00 KD, her Today figure', c.filter === M && kd(c.parts.total) === 91 && kd(c.parts.clinics) === 74, { filter: c.filter, parts: c.parts });
+  check('as Mariam: her card adds up to 91.000 KD, her Today figure', c.filter === M && kd(c.parts.total) === 91 && kd(c.parts.clinics) === 74, { filter: c.filter, parts: c.parts });
   check('as Mariam: no one else\'s figure in her reconciliation', !/Renova|Dr\. Ghaith/.test(c.rec), c.rec);
   // ---- management report: the buyers table reads the same month ----
   await boot(G, 'supervisor');
@@ -162,7 +162,7 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
       matched: [{ rep: 'Renova', name: 'Ranova Sample', revenue: 1000, achieved: 777.77, brandCount: 2 }], unmatched: [] });
       return document.getElementById('modalInner').innerText.replace(/\s+/g, ' '); }
     finally { window.persist = realPersist; targets = JSON.parse(keep); try{ closeModal(); }catch(e){} } });
-  check('DSR upload sheet: target and brand targets only — the DSR\'s own achieved (777.77) is not shown, and it says achieved comes from ERP', !/777\.77/.test(dsr) && /1,000\.00 KD/.test(dsr) && /2 brand targets/.test(dsr) && /Achieved always comes from the ERP sales files/.test(dsr), dsr.slice(0, 600));
+  check('DSR upload sheet: target and brand targets only — the DSR\'s own achieved (777.77) is not shown, and it says achieved comes from ERP', !/777\.77/.test(dsr) && /1,000\.000 KD/.test(dsr) && /2 brand targets/.test(dsr) && /Achieved always comes from the ERP sales files/.test(dsr), dsr.slice(0, 600));
   // ---- Arabic ----
   await boot(G, 'supervisor', { ultramed_lang: 'ar' });
   c = await clinicsCard(M);
@@ -171,11 +171,11 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
   await boot(G, 'supervisor', { __h_now: '2026-11-03T10:00:00' });
   c = await clinicsCard(M);
   check('3 Nov, no November file: the card shows October and says why', /October 2026/.test(c.sub) && /the last month with a sales file/.test(c.sub) && /No sales file for this month yet: the Today screen shows 0/.test(c.rec), { sub: c.sub, rec: c.rec });
-  check('3 Nov: the reconciliation is October\'s figure (91.00 KD), not the Today figure', kd(c.parts.total) === 91 && /October/.test(c.parts.total || '') && !/Today screen/.test(c.parts.total || ''), c.parts.total);
+  check('3 Nov: the reconciliation is October\'s figure (91.000 KD), not the Today figure', kd(c.parts.total) === 91 && /October/.test(c.parts.total || '') && !/Today screen/.test(c.parts.total || ''), c.parts.total);
   c = await clinicsCard('all');
   check('3 Nov, everyone: October per person, each checked against the Months report', kd(c.parts.total) === 171 && /Each person's figure is the one in the Months report/.test(c.rec) && !/Today screen/.test(c.parts.total || '') && !c.team, { total: c.parts.total, team: c.team, rec: c.rec.slice(0, 300) });
   const nov = await today();
-  check('3 Nov: the Today card shows 0.00 KD for Mariam (no file for this month yet)', /Mariam \d+% 0\.00 KD of 1,000\.00 KD/.test(nov), nov.slice(0, 300));
+  check('3 Nov: the Today card shows 0.000 KD for Mariam (no file for this month yet)', /Mariam \d+% 0\.000 KD of 1,000\.000 KD/.test(nov), nov.slice(0, 300));
   c = await clinicsCard(G);
   check('3 Nov, Dr. Ghaith (no sales target): "no sales file yet", never "the Today screen shows 0"', /No sales file for this month yet\./.test(c.rec) && !/shows 0/.test(c.rec), c.rec.slice(-260));
   // ---- someone the files still credit but who is off the team list (Also sells off, target kept) ----
@@ -184,9 +184,9 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
   c = await clinicsCard('all');
   const gRow = (c.people.find(x => x.rep === G) || {}).t || '';
   check('off the team list: his 50 KD is listed and said to be off the Today screen; no "each as on the Today screen"', kd(gRow) === 50 && /not on the team list — not on the Today screen/.test(gRow) && !/Each person's figure/.test(c.rec), { gRow, rec: c.rec.slice(0, 400) });
-  check('off the team list: the Team note names team members (121.00 KD), not a missing target', /team members with a sales target: 121\.00 KD/.test(c.team || ''), c.team);
+  check('off the team list: the Team note names team members (121.000 KD), not a missing target', /team members with a sales target: 121\.000 KD/.test(c.team || ''), c.team);
   const t2 = await today();
-  check('off the team list: the Today card does not list him', !/Dr\. Ghaith/.test(t2) && /121\.00 KD of 2,000\.00 KD/.test(t2), t2.slice(0, 300));
+  check('off the team list: the Today card does not list him', !/Dr\. Ghaith/.test(t2) && /121\.000 KD of 2,000\.000 KD/.test(t2), t2.slice(0, 300));
   check('no page errors', errors.length === 0, errors);
   console.log(results.join('\n'));
   console.log(failed ? `\n${failed} CHECK(S) FAILED` : '\nALL CHECKS PASSED');

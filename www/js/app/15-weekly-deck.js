@@ -915,7 +915,7 @@ async function buildWeeklyDeck(end, opts){
 // down lives here, with the definitions and the picture credits at the end.
 async function wdAppendix(pres, c){
   const { W, S, PG, K, TM, VP, txt, rr, kicker, page, cut, H, R, P, MAIN, monthName, AR, t, KD, DM, RANGE, WKD } = c;
-  const kd2 = n => n == null ? '—' : KD(n, 2), kd0 = n => n == null ? '—' : KD(n);
+  const kd2 = n => n == null ? '—' : KD(n, 3), kd0 = n => n == null ? '—' : KD(n);
   const pc = x => x == null ? '—' : Math.round(x * 100) + '%';
   const dmy = d => d ? DM(d) : '—';
   const APX = t('Appendix', 'الملحق'), NOF = t('no file', 'لا ملف'), OF = t(' of ', ' من ');
@@ -1050,7 +1050,7 @@ async function wdAppendix(pres, c){
   // A8 · every invoice of the week, with the tie-out to the money page
   { const inv = (W.wins.invoices || []).filter(i => R.includes(i.rep)), sampSet = {}; (W.free.samples.list || []).forEach(x => { sampSet[x.doc] = 1; });
     const rows8 = inv.slice().sort((a, b) => b.net - a.net || (a.date < b.date ? -1 : 1)).map(i => [dmy(i.date), i.rep, i.doc, cut(i.account, 38) + (i.channel ? t(' (channel)', ' (قناة أخرى)') : i.internal ? t(' (internal)', ' (داخلي)') : ''), cut(i.brands.map(wdBrand).join(', '), 36), i.lines,
-      { text: Math.abs(i.net) < 0.0005 ? (sampSet[i.doc] ? t('sample · KD 0.00', 'عينات · 0.00 د.ك') : t('no charge · KD 0.00', 'بلا قيمة · 0.00 د.ك')) : AR && i.net < 0 ? 'مرتجع ' + kd2(-i.net) : kd2(i.net), options: i.net < -0.0005 ? neg : {} }]);
+      { text: Math.abs(i.net) < 0.0005 ? (sampSet[i.doc] ? t('sample · KD 0.000', 'عينات · 0.000 د.ك') : t('no charge · KD 0.000', 'بلا قيمة · 0.000 د.ك')) : AR && i.net < 0 ? 'مرتجع ' + kd2(-i.net) : kd2(i.net), options: i.net < -0.0005 ? neg : {} }]);
     table('A8', t('Every invoice of the week, largest first', 'فواتير الأسبوع كاملةً، الأكبر أولاً'), AR ? ['التاريخ', 'الفرد', 'المستند', 'العميل', 'العلامات التجارية', 'أسطر', 'د.ك'] : ['Date', 'Person', 'Document', 'Account', 'Brands', 'Lines', 'KD'], rows8, [0.8, 1.2, 1.45, 3.9, 2.9, 0.65, 1.23], t('No sales file for this week in the app yet.', 'لا ملف مبيعات لهذا الأسبوع في التطبيق بعد.'), 13,
       t('Tie-out: ', 'المطابقة: ') + (W.salesCovered ? PG.money.recon : NOF) + t(' · channel = My Fatoorah and individual customers · returns in red.', ' · القنوات الأخرى = عملاء My Fatoorah والأفراد · المرتجعات بالأحمر.')); }
 

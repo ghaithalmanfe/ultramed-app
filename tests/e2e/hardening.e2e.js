@@ -83,7 +83,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
   cloud.erpSales = JSON.stringify(Object.assign(JSON.parse(cloud.erpSales), { returnPolicy: 'erp' }));
   await boot();
   let s = await state();
-  check('before any September sales file the Today card says so — the DSR achieved (3000) is not used', /Achieved: no ERP sales file for this month yet · target: DSR/.test(s.target) && /0\.00 KD of 10,000\.00 KD/.test(s.target), s.target.split('\n').slice(0,6));
+  check('before any September sales file the Today card says so — the DSR achieved (3000) is not used', /Achieved: no ERP sales file for this month yet · target: DSR/.test(s.target) && /0\.000 KD of 10,000\.000 KD/.test(s.target), s.target.split('\n').slice(0,6));
   const pctBefore = await page.evaluate(() => targetPctMap());
   // Independent expectation straight from the xlsx: the DSR basis is EVERY
   // line of the rep's salesman (all customers, channels included), net.
@@ -91,7 +91,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
   const sheets = await core.readXlsx(Buffer.from(SALES_B64, 'base64'));
   const toCsv = rows => rows.map(r => (r||[]).map(v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(',')).join('\n');
   const fileRows = core.parseErpCsv(toCsv(sheets[0].rows)).rows;
-  const monthOf = sm => Math.round(fileRows.filter(r => r.salesman === sm && r.date >= '2026-09-01').reduce((t, r) => t + r.net, 0) * 100) / 100;
+  const monthOf = sm => Math.round(fileRows.filter(r => r.salesman === sm && r.date >= '2026-09-01').reduce((t, r) => t + r.net, 0) * 1000) / 1000;
   // the sales file (1–21 Sep) is newer than the DSR (14 Sep) → it is used ALONE, never added to the DSR
   const expected = { Mariam: monthOf('Mariam Sample'), Renova: monthOf('Ranova Sample Person') };
 
@@ -102,7 +102,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
   check('Sep file saved (2 periods)', s.periods.length===2 && s.periods[1].rows===146, s.periods);
   check('after the upload the sales file is the only source (ERP to 21 Sep)', /^ERP to Sep 21$/.test(pctAfter.Mariam.src) && /no ERP/.test(pctBefore.Mariam.src), { before: pctBefore, after: pctAfter });
   check('achieved = EVERY invoice line of the month in the sales file (channels included), to the cent — the DSR is not added', pctAfter.Mariam.amount===expected.Mariam && pctAfter.Renova.amount===expected.Renova, { shown: { Mariam: pctAfter.Mariam.amount, Renova: pctAfter.Renova.amount }, expected });
-  const brandChk = await page.evaluate(() => { const b = erpBrandMtd('Renova'); const sum = Object.values(b.byBrand).reduce((a, x) => a + x, 0); return { sum: Math.round(sum * 100) / 100, mtd: erpMtdMap().Renova.amount, brands: Object.keys(b.byBrand) }; });
+  const brandChk = await page.evaluate(() => { const b = erpBrandMtd('Renova'); const sum = Object.values(b.byBrand).reduce((a, x) => a + x, 0); return { sum: Math.round(sum * 1000) / 1000, mtd: erpMtdMap().Renova.amount, brands: Object.keys(b.byBrand) }; });
   check('brand MTD rows sum exactly to the rep\'s headline MTD (same basis)', Math.abs(brandChk.sum - brandChk.mtd) < 0.01, brandChk);
 
   // ---------- 1b) team total % everywhere target figures appear ----------

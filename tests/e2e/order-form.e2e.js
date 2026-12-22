@@ -36,7 +36,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
   // type 12 (select-all on focus, so the old "1" is replaced), then Enter
   await box.click(); await box.fill('12'); await page.waitForTimeout(80);
   const live = await page.evaluate(() => ({ total: document.getElementById('orderTotalDisplay').textContent, focused: document.activeElement && document.activeElement.classList.contains('val') }));
-  check('typing updates the totals live without losing focus', live.focused && live.total === (12*setup.ps[0].price + setup.ps[1].price).toFixed(2) + ' KD', { live, expected: (12*setup.ps[0].price + setup.ps[1].price).toFixed(2) });
+  check('typing updates the totals live without losing focus', live.focused && live.total === (12*setup.ps[0].price + setup.ps[1].price).toFixed(3) + ' KD', { live, expected: (12*setup.ps[0].price + setup.ps[1].price).toFixed(3) });
   await box.press('Enter'); await page.waitForTimeout(100);
   const after = await page.evaluate((a) => ({ q: draftOrders[0].qty[a.ps[0].key], shown: document.getElementById('q-' + a.oid + '-' + slugify(a.ps[0].key)).value, minus: document.querySelector('#ordersContainer .stepper button').disabled }), setup);
   check('Enter settles the value (12) and redraws the row', after.q === 12 && after.shown === '12' && after.minus === false, after);
@@ -97,7 +97,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
     inp.value = ''; inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); inp.blur();
     return { items: Object.assign({}, soItems), rows: document.querySelectorAll('#soQtyWrap .qty-row').length, chipsOn: document.querySelectorAll('#soProdChips .chip.on').length, total: document.getElementById('soTotal').innerText.replace(/\s+/g,' ') };
   }, setup);
-  check('phone order: a cleared quantity drops the line (nothing stale saved), chip unlit, total updated', Object.keys(so2.items).length === 1 && so2.rows === 1 && so2.chipsOn === 1 && so2.total.includes((setup.ps[1].price).toFixed(2)), so2);
+  check('phone order: a cleared quantity drops the line (nothing stale saved), chip unlit, total updated', Object.keys(so2.items).length === 1 && so2.rows === 1 && so2.chipsOn === 1 && so2.total.includes((setup.ps[1].price).toFixed(3)), so2);
   // ---- follow-ups from the data-flow review ----
   const df = await page.evaluate(async (a) => {
     closeModal(); switchView('log'); prepLogView(a.clinicId); pickClinic(a.clinicId); selectedDoctorIds = [clinics.find(c=>c.id===a.clinicId).doctors[0].id];
@@ -118,13 +118,13 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
     const ar = { pct: draftOrders[0].discountPct, onPct: (document.querySelector('#ordersContainer .disc-chips .chip.on')||{dataset:{}}).dataset.pct, label: (document.querySelector('#ordersContainer .disc-chips .chip.on')||{}).textContent };
     return { price: p.price, cardNet, total, net, cleared, ar };
   }, setup);
-  check('the card\'s Net line, the order total and the saved arithmetic agree to the cent (1.98 × 2 at 12.5%)', df.cardNet.includes(df.net.toFixed(2)) && df.total === df.net.toFixed(2) + ' KD', df);
+  check('the card\'s Net line, the order total and the saved arithmetic agree to the cent (1.98 × 2 at 12.5%)', df.cardNet.includes(df.net.toFixed(3)) && df.total === df.net.toFixed(3) + ' KD', df);
   check('clearing the Other box means no discount: 0% and the None chip lit', df.cleared.pct === 0 && df.cleared.none && df.cleared.none.pct === '0', df.cleared);
   check('Arabic UI: a typed preset lights its chip by value (label is translated)', df.ar.pct === 0 && df.ar.onPct === '0', df.ar);
   const ev = await page.evaluate(async (a) => {
     window._lastVisitSaveAt = 0; setDraftDiscount(draftOrders[0].id, 40); setQty(draftOrders[0].id, productKey(products.find(x=>x.price===a.price)), '12'); await saveVisit();
     const v = visits[visits.length-1]; openEditVisit(v.id); document.getElementById('evTotal').value = '20'; await saveEditVisit(v.id);
-    return { gross: v.orderGross, disc: v.orderDiscount, total: v.orderTotal, o: v.orders[0], sum: Math.round((v.orderGross - v.orderDiscount)*100)/100 };
+    return { gross: v.orderGross, disc: v.orderDiscount, total: v.orderTotal, o: v.orders[0], sum: Math.round((v.orderGross - v.orderDiscount)* 1000) / 1000 };
   }, { price: df.price });
   check('an edited order total re-derives the discount so gross − discount = net in every export', ev.sum === ev.total && ev.o.discountAmount === ev.disc && Math.abs(ev.o.discountPct - ev.disc/ev.gross*100) < 0.01, ev);
   // ======================= the redesigned visit form (module 2): summary panel, one Save button, the sidebar =======================
@@ -142,7 +142,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
     setRx(true); const t = rxActiveTypes()[0]; if(t){ rxPut('log', c.doctors[0].id, t.id, 3); renderRxStep(); }
     setOrder(true); setDraftDiscount(draftOrders[0].id, 20); await wait();
     const full = { clinic: q('clinic'), people: q('people'), rx: q('rx'), order: q('order'), form: document.getElementById('orderTotalDisplay').textContent.trim(), prog: prog(),
-      name: c.name, doc: c.doctors[0].name, pads: rxDraftTotal('log', rxRecipients('log') || []), expected: Math.round((ps[0].price + ps[1].price) * 0.8 * 100) / 100 };
+      name: c.name, doc: c.doctors[0].name, pads: rxDraftTotal('log', rxRecipients('log') || []), expected: Math.round((ps[0].price + ps[1].price) * 0.8 * 1000) / 1000 };
     setDraftDiscount(draftOrders[0].id, 0); await wait();
     const noDisc = { order: q('order'), form: document.getElementById('orderTotalDisplay').textContent.trim() };
     clearClinicPick(); startNewClinic(); await wait();

@@ -22,12 +22,12 @@ function visitsByClinic(){
 // vs (optional): this clinic's visits in the list's order, grouped once by the caller for every clinic (visitsByClinic)
 function clinicStats(c, vs){
   vs = vs || visits.filter(v=>v.clinicId===c.id);
-  const field = vs.filter(isFieldVisit);         // physical visits only
+  const field = UMCore.fieldVisitsOf(vs);         // physical visits only
   const orders = vs.filter(v=>v.orderTaken);     // includes remote orders
   const rev = vs.reduce((a,v)=>a+(v.orderTotal||0),0);
   const disc = vs.reduce((a,v)=>a+(v.orderDiscount||0),0);
   const last = field.length? field.map(v=>v.date).sort().slice(-1)[0] : null;
-  return {visits:field.length, calls:vs.filter(v=>v.callOnly).length, orders:orders.length, rev, disc, last,
+  return {visits:field.length, calls:vs.filter(v=>v.callOnly).length, orders:orders.length, visitOrders:field.filter(v=>v.orderTaken).length, rev, disc, last,
     daysSince: last? daysBetween(last, todayStr()) : null,
     conv: field.length? Math.round(field.filter(v=>v.orderTaken).length/field.length*100):0,
     docs:(c.doctors||[]).length};
@@ -154,7 +154,7 @@ function erpDashSection(){
   const recParts = d.rep !== 'all' ? (d.ms.people[0] || { clinics: 0, channels: 0 }) : d.ms.totals;
   const channelNet = recParts.channels;
   const buyersNet = recParts.clinics;
-  const returnedTotal = Math.round(d.buyers.reduce((s,b)=>s+(b.ret||0),0)*100)/100;
+  const returnedTotal = Math.round(d.buyers.reduce((s,b)=>s+(b.ret||0),0)*1000)/1000;
   const donut = svgDonut(Object.assign([
     {l:'Bought', v: clinicBuyers.length, c:'#2E784C'},
     {l:"Didn't buy", v: d.nonBuyers.length, c:'#E5E5EA'},
@@ -227,6 +227,7 @@ function renderClinicDash(){
   const totRev = stats.reduce((a,x)=>a+x.s.rev,0);
   const totVisits = stats.reduce((a,x)=>a+x.s.visits,0);
   const totOrders = stats.reduce((a,x)=>a+x.s.orders,0);
+  const totVisitOrders = stats.reduce((a,x)=>a+x.s.visitOrders,0); // the rate counts visits that ordered, never phone orders
   const totDisc = stats.reduce((a,x)=>a+x.s.disc,0);
   const active = stats.filter(x=>x.s.visits>0).length;
   const totDocs = stats.reduce((a,x)=>a+x.s.docs,0);
@@ -264,7 +265,7 @@ function renderClinicDash(){
     <div class="k"><div class="ki">${I('building')}</div><div class="kn">${pool.length}</div><div class="kl">Active clinics</div></div>
     <div class="k"><div class="ki">${I('chart')}</div><div class="kn">${money(totRev)}</div><div class="kl">Orders logged in visits · all time</div></div>
     <div class="k"><div class="ki">${I('calendar')}</div><div class="kn">${totVisits}</div><div class="kl">Visits logged</div></div>
-    <div class="k"><div class="ki">${I('cart')}</div><div class="kn">${totOrders}</div><div class="kl">Orders \u00b7 ${totVisits?Math.round(totOrders/totVisits*100):0}% conv.</div></div>
+    <div class="k"><div class="ki">${I('cart')}</div><div class="kn">${totOrders}</div><div class="kl">Orders \u00b7 ${totVisits?Math.round(totVisitOrders/totVisits*100):0}% conv.</div></div>
     <div class="k"><div class="ki">${I('stethoscope')}</div><div class="kn">${totDocs}</div><div class="kl">Doctors on file</div></div>
     <div class="k"><div class="ki">${I('gift')}</div><div class="kn" style="color:var(--coral-ink);">${money(totDisc)}</div><div class="kl">Discount given</div></div>
   </div>
@@ -396,7 +397,7 @@ function renderClinics(){
   const statFor = {};
   filtered.forEach(c=>{
     const vs = visits.filter(v=>v.clinicId===c.id);
-    const field = vs.filter(isFieldVisit).length; // true field visits only
+    const field = UMCore.fieldVisitsOf(vs).length; // true field visits only
     const calls = vs.filter(v=>v.callOnly).length;
     const last = vs.length ? vs.map(v=>v.date).sort().slice(-1)[0] : null;
     statFor[c.id] = {total:field, calls, last, daysSince: last?daysBetween(last, todayStr()):null};
@@ -1464,7 +1465,7 @@ function openEditProduct(key){
     <input type="text" id="epBarcode" inputmode="numeric" autocomplete="off" value="${esc(p.barcode||'')}">
     ${sharing>1?`<p style="color:var(--coral-ink); font-size:12.5px; margin-top:6px;">⚠️ ${sharing} products share this code. Giving each a unique code prevents pricing mistakes.</p>`:''}
     <label>Price (KD)</label>
-    <input type="number" step="0.01" min="0" id="epPrice" value="${numAttr(p.price)}">
+    <input type="number" step="0.001" min="0" id="epPrice" value="${numAttr(p.price)}">
     <label>Description</label>
     <textarea id="epDesc" placeholder="Short product description shown to the whole team">${esc(p.desc||'')}</textarea>
     <label>Recommend for these doctor specialties</label>
@@ -1507,7 +1508,7 @@ async function saveEditProduct(key){
   if(bad){ showToast(addProdErrText(bad)); return; }
   const oldKey = productKey(p), oldId = p.id;
   const was = { name: p.name, brand: p.brand, cat: p.cat, barcode: p.barcode, id: p.id, price: p.price, desc: p.desc, specialties: p.specialties };
-  const edit = { name, brand: ck.brand || 'Other', cat: ck.cat || undefined, barcode: bcRaw.trim() ? bcRaw.replace(/[\s-]+/g, '') : undefined, id: code, price: price===null ? null : Math.round(price*100)/100,
+  const edit = { name, brand: ck.brand || 'Other', cat: ck.cat || undefined, barcode: bcRaw.trim() ? bcRaw.replace(/[\s-]+/g, '') : undefined, id: code, price: price===null ? null : Math.round(price*1000)/1000,
     desc: document.getElementById('epDesc').value.trim(), specialties: Array.from(document.querySelectorAll('#epSpecialtyChips .chip.on')).map(el=>el.dataset.spec) };
   Object.assign(p, edit);
   assignProductKeys();

@@ -41,7 +41,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
 const M = 'Mariam', R = 'Renova', G = 'Dr. Ghaith', MS = 'Mariam Sample', RS = 'Ranova Sample Person';
 // a sales file of the month (invented lines, the ERP export's columns): its rows and its days
 const row = (d, doc, cust, net, sm) => [d, doc, 0, 'Waterpik Cordless Plus', 1, net, net, 0, sm, 'Waterpik', cust, 'Clinics', 0, ''];
-const file = (id, to, rows) => ({ id, from: '2026-11-01', to, repMap: { [MS]: M, [RS]: R }, rows, rowCount: rows.length, net: Math.round(rows.reduce((a, r) => a + r[6], 0) * 100) / 100 });
+const file = (id, to, rows) => ({ id, from: '2026-11-01', to, repMap: { [MS]: M, [RS]: R }, rows, rowCount: rows.length, net: Math.round(rows.reduce((a, r) => a + r[6], 0) * 1000) / 1000 });
 const C = (id, name, rep, x) => Object.assign({ id, name, rep, cls: 'B', doctors: [] }, x || {});
 const FILL = Array.from({ length: 14 }, (_, i) => C('f' + (i + 1), 'Filler Clinic ' + (i + 1), i % 2 ? R : M));   // a team-sized list
 const THUMB = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
@@ -359,7 +359,7 @@ function seed(opts){
         cmp: [...document.querySelectorAll('#teamCompareCard .cmp-table [data-pace]')].map(e => e.dataset.pace) };
       switchView('today'); return out; });
     const NOV26 = new Date(2026, 10, 26, 13, 30, 0).getTime();   // a Thursday: the files to Nov 26 = 20 of November's 22 working days
-    // P1 — late in the month: the team 7,640 of 12,000 KD (64 % of the target) = 70 % of an even pace (10,909.09 KD by Nov 26);
+    // P1 — late in the month: the team 7,640 of 12,000 KD (64 % of the target) = 70 % of an even pace (10,909.090 KD by Nov 26);
     // Mariam 6,440 of 10,000 (70.8 % of an even pace), her Waterpik 6,440 of 8,000 (88.6 %); Renova 1,200 of 2,000 (66 %)
     seed({ targets: { [M]: { revenue: 10000, month: '2026-11', achievedAsOf: '2026-11-24', brands: { Waterpik: 8000 } }, [R]: { revenue: 2000, month: '2026-11', achievedAsOf: '2026-11-24' } },   // (a DSR of Nov 24: the month close takes the targets of its month)
       periods: [file('nov26', '2026-11-26', [row('2026-11-03', 'SINV21', 'Amberline Clinic', 4000, MS), row('2026-11-17', 'SINV22', 'Birchwood Center', 2440, MS), row('2026-11-18', 'SINV23', 'Fernhill Center', 1200, RS)])] });
@@ -375,7 +375,7 @@ function seed(opts){
       const out = { text: box.innerText.replace(/\s+/g, ' '), brand: [...box.querySelectorAll('td[data-pace]')].map(e => e.dataset.pace), bars: [...box.querySelectorAll('div[data-pace]')].map(e => e.dataset.pace) }; closeModal(); return out; });
     const teamRec = (rec.text.match(/Monthly target — team:.*?reps/) || [''])[0];
     check('P3: the reconciliation sheet — "Behind pace · 70% of an even pace" on the team line, each person\'s target bar and the brand table by the rule (no "Green ≥60%")',
-      /Behind pace · 70% of an even pace/.test(teamRec) && /Monthly target: 6,440\.00 KD of 10,000\.00 KD \(ERP-verified\) · Behind pace/.test(rec.text) && rec.brand.length === 1 && rec.brand[0] === 'behind'
+      /Behind pace · 70% of an even pace/.test(teamRec) && /Monthly target: 6,440\.000 KD of 10,000\.000 KD \(ERP-verified\) · Behind pace/.test(rec.text) && rec.brand.length === 1 && rec.brand[0] === 'behind'
         && !/≥60%/.test(rec.text) && /Green: on pace or better — from 90% of an even share/.test(rec.text), { teamRec, brand: rec.brand, bars: rec.bars, text: rec.text.slice(0, 600) });
     // the month close (Months → November): the team's, each person's and the brand's % coloured by the rule
     const mc = await ph.page.evaluate(() => { renderMonthClose('2026-11'); const els = [...document.querySelectorAll('#modalInner [data-pace]')].map(e => ({ pace: e.dataset.pace, color: e.style.color, t: e.textContent.trim() })); closeModal(); return els; });
@@ -394,7 +394,7 @@ function seed(opts){
     check('P1 in Arabic: the team line «دون الوتيرة · 70% من الوتيرة المتساوية», no English left', !!r.line && /دون الوتيرة · 70% من الوتيرة المتساوية/.test(r.line) && !latin(r.line), r.line);
     await ph.ctx.close();
 
-    // P1b — early in the month: the team 3,600 of 12,000 KD (30 % of the target) on Nov 9 = 94 % of an even pace (3,818.18 KD): on pace, never "Behind" (the 60 % rule)
+    // P1b — early in the month: the team 3,600 of 12,000 KD (30 % of the target) on Nov 9 = 94 % of an even pace (3,818.180 KD): on pace, never "Behind" (the 60 % rule)
     seed({ periods: [file('nov9', '2026-11-09', [row('2026-11-02', 'SINV31', 'Amberline Clinic', 3000, MS), row('2026-11-04', 'SINV32', 'Fernhill Center', 600, RS)])] });
     ph = await phone({ viewport: { width: 1280, height: 900 } });
     await ph.boot(G, 'supervisor');
@@ -403,15 +403,15 @@ function seed(opts){
       /On pace · 94% of an even pace · 2 reps/.test(r.line || '') && !/Behind/.test(r.team || '') && /On pace/.test(r.home || ''), r);
     await ph.ctx.close();
 
-    // P5 — the home's forecast tile: Mariam 2,854 of 10,000 KD to Nov 9 = 89.7 % of an even pace (8,969.71 KD forecast)
+    // P5 — the home's forecast tile: Mariam 2,854 of 10,000 KD to Nov 9 = 89.7 % of an even pace (8,969.714 KD forecast)
     seed({ periods: [file('nov9b', '2026-11-09', [row('2026-11-02', 'SINV41', 'Amberline Clinic', 1854, MS), row('2026-11-03', 'SINV42', 'Birchwood Center', 1000, MS), row('2026-11-04', 'SINV43', 'Fernhill Center', 900, RS)])] });
     ph = await phone();
     await ph.boot(M, 'rep');
     const home = await ph.page.evaluate(() => { const t = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
       const out = { tile: t(document.querySelector('#msKpis [data-ms="forecast"]')), value: (document.querySelector('#msKpis [data-ms="forecast"]') || {}).dataset?.value, pace: t(document.querySelector('#msStatus .ms-stt')) };
-      msHow('sales'); out.how = (document.getElementById('modalInner').innerText.match(/8,969\.71 ÷ 10,000\.00 × 100 = \d+%/) || [null])[0]; closeModal(); return out; });
+      msHow('sales'); out.how = (document.getElementById('modalInner').innerText.match(/8,969\.714 ÷ 10,000\.000 × 100 = \d+%/) || [null])[0]; closeModal(); return out; });
     check('P5: the forecast tile prints on the side of the line its pace card states — "89%" beside "Behind pace" (89.7 % of an even pace), never "90%"; the ⓘ works it out the same way',
-      home.tile === '89%' && Number(home.value) === 8969.71 && home.pace === 'Behind pace' && home.how === '8,969.71 ÷ 10,000.00 × 100 = 89%', home);
+      home.tile === '89%' && Number(home.value) === 8969.714 && home.pace === 'Behind pace' && home.how === '8,969.714 ÷ 10,000.000 × 100 = 89%', home);
     await ph.ctx.close();
   }
 

@@ -150,12 +150,12 @@ function renderAdminStaff(){
 function adminTeamStatsHTML(){
   const today = todayStr();
   const wk = new Date(); wk.setDate(wk.getDate()-7);
-  const mo = new Date(); mo.setDate(mo.getDate()-30);
+  const mo = today.slice(0,7)+'-01';
   let html = '';
   REPS.forEach((r,ri)=>{
     const rVisits = visits.filter(v=>v.rep===r);
     const wkV = rVisits.filter(v=>new Date(v.date+'T00:00:00')>=wk);
-    const moV = rVisits.filter(v=>new Date(v.date+'T00:00:00')>=mo);
+    const moV = rVisits.filter(v=>v.date>=mo && v.date<=today);
     const moRev = moV.reduce((s,v)=>s+(v.orderTotal||0),0);
     const myClinics = clinics.filter(c=>c.rep===r && c.cls!=='Closed');
     const covered = new Set(moV.map(v=>v.clinicId)).size;
@@ -177,9 +177,9 @@ function adminTeamStatsHTML(){
       </div>
       <div class="kpi-grid" style="margin-bottom:0;">
         <div class="kpi"><div class="n">${wkV.length}</div><div class="l">Visits this week</div></div>
-        <div class="kpi"><div class="n">${moV.length}</div><div class="l">Visits 30 days</div></div>
-        <div class="kpi"><div class="n">${money(moRev)}</div><div class="l">Sales 30 days</div></div>
-        <div class="kpi"><div class="n">${coverage}%</div><div class="l">Coverage 30 days</div></div>
+        <div class="kpi"><div class="n">${moV.length}</div><div class="l">Visits this month</div></div>
+        <div class="kpi"><div class="n">${money(moRev)}</div><div class="l">Orders logged this month</div></div>
+        <div class="kpi"><div class="n">${coverage}%</div><div class="l">Coverage this month</div></div>
         <div class="kpi"><div class="n">${myClinics.length}</div><div class="l">Clinics assigned</div></div>
         <div class="kpi"><div class="n" style="${overdue?'color:var(--coral-ink);':''}">${overdue}</div><div class="l">Overdue follow-ups</div></div>
       </div>
@@ -426,7 +426,7 @@ function renderAdminPrices(){
   el.innerHTML = list.map(p=>`
     <div class="qty-row">
       <div class="pname">${esc(p.name)}<br><span style="color:var(--muted); font-size:11.5px;">${esc(p.brand||'')} · ${esc(p.id)}</span></div>
-      <input type="number" step="0.01" min="0" value="${numAttr(p.price)}" onchange="updateProductPrice('${jsArg(productKey(p))}', this.value)" style="width:82px;">
+      <input type="number" step="0.001" min="0" value="${numAttr(p.price)}" onchange="updateProductPrice('${jsArg(productKey(p))}', this.value)" style="width:82px;">
     </div>`).join('') + (!q && products.length>25 ? `<div style="text-align:center; color:var(--muted); font-size:12.5px; padding:8px;">Showing 25 of ${products.length} — search to find others</div>` : '');
 }
 async function updateProductPrice(key, val){
@@ -435,7 +435,7 @@ async function updateProductPrice(key, val){
   if(!p) return;
   const n = parseFloat(val);
   if(isNaN(n) || n<0){ showToast('Enter a valid price'); return; }
-  p.price = Math.round(n*100)/100;
+  p.price = Math.round(n*1000)/1000;
   const r = await persistTold('products');
   if(r.ok) ownerSeenTake('price', key); // (v129)
   saveToast(r, 'products', `${p.name.slice(0,28)} → ${money(p.price)}`);
@@ -477,8 +477,8 @@ function setVisitLogRange(days){
 function visitLogRows(){
   let rows = visibleVisits();
   if(visitLogRange!==9999){
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-visitLogRange);
-    rows = rows.filter(v=>new Date(v.date+'T00:00:00') >= cutoff);
+    const from = UMCore.periodBounds(visitLogRange, todayStr()).from;
+    rows = rows.filter(v=>v.date >= from);
   }
   const q = (document.getElementById('vlSearch')?.value||'').toLowerCase().trim();
   if(q){
@@ -491,8 +491,8 @@ function visitLogRows(){
   return rows.sort((a,b)=>b.date.localeCompare(a.date));
 }
 function renderVisitLog(){
-  const rows = visitLogRows();
-  const fieldVisits = rows.filter(isFieldVisit);
+  const rows = visitLogRows(), links = orderLinks(); // each order's invoice
+  const fieldVisits = UMCore.fieldVisitsOf(rows); // a double tap is one visit, as on every other screen
   const orderOnly = rows.filter(v=>v.orderOnly);
   const calls = rows.filter(v=>v.callOnly);
   const orders = rows.filter(v=>v.orderTaken);
@@ -505,7 +505,7 @@ function renderVisitLog(){
       ${pads?`<div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>${I('pill')} <span>Prescription pads given</span></span><span>${pads}</span></div>`:''}
       ${orderOnly.length?`<div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Phone/remote orders</span><span>${orderOnly.length}</span></div>`:''}
       ${calls.length?`<div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>${I('phone')} Calls logged</span><span>${calls.length}</span></div>`:''}
-      <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Contacts seen</span><span>${rows.reduce((s,v)=>s+UMCore.contactCount(v),0)}</span></div>
+      <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Contacts seen</span><span>${fieldVisits.reduce((s,v)=>s+UMCore.contactCount(v),0)}</span></div>
       <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Clinics covered</span><span>${uniqueClinics}</span></div>
       <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:2px;"><span>Orders taken</span><span>${orders.length}</span></div>
       <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:2px;"><span>Orders logged in the app</span><span>${money(revenue)}</span></div>
@@ -531,6 +531,7 @@ function renderVisitLog(){
           <div class="clinic-name" dir="auto">${esc(c && !UMCore.isEventVisit(v) ? c.name : clinicLabel(v.clinicId, v))}${v.orderOnly?' <span class="rep-tag">order only</span>':''}${v.callOnly?` <span class="rep-tag">${CHANNEL_LABELS[v.channel]||'📞 Call'}</span>`:''}</div>
           <div class="clinic-sub">${v.orderTaken?'🛒 '+money(v.orderTotal):(v.callOnly?(v.contactName?'With '+esc(v.contactName)+(v.contactRole?' ('+esc(v.contactRole)+')':''):'Call logged'):'Visit only')}${currentUser.role==='supervisor'?' · '+esc(v.rep):''}${jointTag(v)}</div>
           ${contactNames(v,c)?`<div style="font-size:12px; color:var(--muted); margin-top:4px;">👥 ${esc(contactNames(v,c))}</div>`:''}
+          ${v.orderTaken?orderLinkHTML(links.get(v.id)):''}
           ${rxLinesHTML(v,c)}
           ${prods.length?`<div style="font-size:12px; color:var(--muted); margin-top:5px;">${esc(prods.slice(0,3).join(', '))}${prods.length>3?' +'+(prods.length-3)+' more':''}</div>`:''}
           ${v.notes?`<div dir="auto" style="font-size:12.5px; margin-top:6px; padding-top:6px; border-top:1px dashed var(--line);">${esc(v.notes)}</div>`:''}

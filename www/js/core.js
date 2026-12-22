@@ -53,13 +53,13 @@
     var w = s.split(/\s+/).filter(function(x){ return x && !/^(dr|prof|mr|mrs|ms|د)\.?$/i.test(x); });
     return (w.length ? w : [s || '?']).slice(0, 2).map(function(x){ return x.charAt(0); }).join('').toUpperCase();
   }
-  // An amount as people read it: two decimals, thousands grouped ("12,989.00 KD"). The digits are toFixed's own
+  // An amount as people read it: to the fils (three decimals), thousands grouped ("12,989.00 KD"). The digits are toFixed's own
   // (the same rounding to the fils as before); only the grouping is added. Files and exports never use it — a CSV
   // or a spreadsheet writes the plain number (toFixed), so it stays machine-readable.
   function groupThousands(s){ var p = String(s).split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return p.join('.'); }
   // a stored amount that is text ("5.5", or anything a team member typed into a shared list) is read as its number, as
   // moneyWhole and moneyFils read it (v129: a text price stopped the Products screen, a text total the Reports screen)
-  function money(n){ return groupThousands((Number(n)||0).toFixed(2))+' KD'; }
+  function money(n){ return groupThousands((Number(n)||0).toFixed(3))+' KD'; }
   function slugify(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g,'-'); }
 
   // ---- calendar helpers ----
@@ -147,7 +147,7 @@
   }
   function orderNet(order, products){
     const g = orderGross(order, products);
-    return Math.round(g*(1-(order.discountPct||0)/100)*100)/100;
+    return Math.round(g*(1-(order.discountPct||0)/100)*1000)/1000;
   }
   // items: {productKey: qty}. Keys match on _key first, then id (same lookup
   // as the app's findProduct). Returns rounded {gross, disc, net}.
@@ -158,7 +158,7 @@
       if(p && p.price!=null) gross += p.price*items[id];
     });
     const net = gross*(1-(discountPct||0)/100);
-    return {gross:Math.round(gross*100)/100, disc:Math.round((gross-net)*100)/100, net:Math.round(net*100)/100};
+    return {gross:Math.round(gross*1000)/1000, disc:Math.round((gross-net)*1000)/1000, net:Math.round(net*1000)/1000};
   }
 
   // ---- contacts ----
@@ -176,6 +176,24 @@
   // Phone calls (callOnly) and remote orders (orderOnly) are separate
   // activities and never inflate the visit count.
   function isFieldVisit(v){ return !!v && !v.orderOnly && !v.callOnly; }
+  // THE count of field visits, for every screen and report: no calls, no phone orders, a double tap once, a joint
+  // visit that two of its people logged once. who: nobody
+  // given = all of them; a name or a list of names = those one of them was on (a joint visit once for a list, and once
+  // for each person asked about alone). Never count a filtered list on your own: numbers-agree.e2e.js compares screens.
+  function fieldVisitsOf(list, who){
+    var p = who == null ? null : [].concat(who);
+    var all = dedupeVisits((list || []).filter(function(v){ return isFieldVisit(v) && (!p || p.some(function(r){ return repWasThere(v, r); })); })).unique, out = [], at = Object.create(null), twinned = {};
+    var near = function(a, b){ return !Number(a.ts) || !Number(b.ts) || Math.abs(a.ts - b.ts) <= 3600000 || (repWasThere(a, b.rep) && repWasThere(b, a.rep)); };
+    all.forEach(function(v){
+      var k = v.clinicId && !isEventVisit(v) ? v.date + '|' + v.clinicId : null, same = k ? at[k] || (at[k] = []) : [];
+      // the same joint visit logged by two of its people, each on their own phone: one visit (the record with the order
+      // stays) — each names the other, or they were saved within an hour of each other; else two visits of that day
+      var twin = same.find(function(i){ var o = out[i]; return o.rep !== v.rep && near(o, v) && (repWasThere(o, v.rep) || repWasThere(v, o.rep)) && !twinned[i]; });
+      if(twin === undefined){ same.push(out.length); out.push(v); return; }
+      twinned[twin] = 1; if(v.orderTaken && !out[twin].orderTaken) out[twin] = v;
+    });
+    return out;
+  }
   // The colleagues on a joint visit beside the one who logged it (v132, the owner's request of 3 Dec: a joint visit
   // can name several — withReps; withRep stays its first, for older app versions, and is all an older record has).
   // An older app version that changed the colleague knows withRep only: when withRep is no longer the first of
@@ -245,7 +263,7 @@
     const led = visitList.filter(v=>v.rep===repName);
     // Visit COUNT and coverage credit both reps who attended, de-duplicated so
     // an accidental double-tap never inflates the number.
-    const attendedField = dedupeVisits(visitList.filter(v=>repWasThere(v,repName) && isFieldVisit(v))).unique;
+    const attendedField = fieldVisitsOf(visitList, repName);
     const assigned = clinics.filter(c=>c.rep===repName && c.cls!=='Closed');
     const priorityAssigned = assigned.filter(c=>c.cls==='A'||c.cls==='B');
     const coveredIds = new Set(attendedField.map(v=>v.clinicId));
@@ -254,8 +272,8 @@
     const orders = led.filter(v=>v.orderTaken).length;
     const revenue = led.reduce((s,v)=>s+(v.orderTotal||0),0);
     const contacts = attendedField.reduce((s,v)=>s+contactCount(v),0);
-    const ledField = led.filter(isFieldVisit).length;
-    const fieldOrders = led.filter(v=>isFieldVisit(v)&&v.orderTaken).length;
+    const ledFieldList = fieldVisitsOf(led), ledField = ledFieldList.length;
+    const fieldOrders = ledFieldList.filter(v=>v.orderTaken).length;
     return {
       visits: attendedField.length, orders, revenue, contacts,
       calls: led.filter(v=>v.callOnly).length,
@@ -336,17 +354,43 @@
   function filterVisitsByRange(visits, from, to){
     return (visits || []).filter(v => inRange(v.date, from, to));
   }
+  // The one meaning of a report's period (the owner's rule: a month runs from the 1st to its last day, every month,
+  // whatever its length). days is the chips' value: 30 = the calendar month, 90 = the calendar quarter, 7 = today and
+  // the 6 days before it, 9999 = everything. The running month and quarter stop at today. prev: the same stretch of the
+  // month / quarter before (the 1st to the same day, never past that month's end), or the 7 days before.
+  function periodBounds(days, today, prev){
+    if(days === 9999) return { from: null, to: null };
+    var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1, d = +today.slice(8, 10);
+    if(days !== 30 && days !== 90){
+      var back = prev ? days : 0;
+      return { from: localDateStr(new Date(y, m, d - back - days + 1)), to: localDateStr(new Date(y, m, d - back)) };
+    }
+    var step = days === 30 ? 1 : 3, m0 = days === 30 ? m : m - m % 3;
+    if(!prev) return { from: localDateStr(new Date(y, m0, 1)), to: today };
+    var last = new Date(y, m - step + 1, 0).getDate();
+    return { from: localDateStr(new Date(y, m0 - step, 1)), to: localDateStr(new Date(y, m - step, Math.min(d, last))) };
+  }
+  // 'YYYY-MM' when from–to is exactly one whole calendar month, else null
+  function wholeMonthOf(from, to){
+    if(!from || !to || from.slice(8) !== '01' || from.slice(0, 7) !== to.slice(0, 7)) return null;
+    return +to.slice(8, 10) === new Date(+from.slice(0, 4), +from.slice(5, 7), 0).getDate() ? from.slice(0, 7) : null;
+  }
   // Everything that happened (or is scheduled) between two dates, filtered by
   // rep ('all' = everyone). data: {visits, clinics, tasks, events, dayPlans}
   function rangeSummary(from, to, repFilter, data){
     const wantRep = r => repFilter === 'all' || r === repFilter;
     const vis = filterVisitsByRange(data.visits, from, to).filter(v => wantRep(v.rep));
-    const fieldVisits = vis.filter(v => !v.orderOnly && !v.callOnly);
+    // the scorecard's and the main screen's rule: her visits = the field visits she was on (a joint one counts for each
+    // of them, once for the team; a double tap is one), her conversion = the visits she logged that took an order
+    const field = fieldVisitsOf(filterVisitsByRange(data.visits, from, to));
+    const inR = filterVisitsByRange(data.visits, from, to);
+    const fieldVisits = repFilter === 'all' ? field : fieldVisitsOf(inR, repFilter);
+    const led = repFilter === 'all' ? field : fieldVisitsOf(inR.filter(v => v.rep === repFilter));
     const calls = vis.filter(v => v.callOnly);
     const orders = vis.filter(v => v.orderTaken);
     const revenue = vis.reduce((s, v) => s + (v.orderTotal || 0), 0);
     const discount = vis.reduce((s, v) => s + (v.orderDiscount || 0), 0);
-    const contacts = vis.reduce((s, v) => s + contactCount(v), 0);
+    const contacts = fieldVisits.reduce((s, v) => s + contactCount(v), 0);
     const clinicsCovered = new Set(vis.map(v => v.clinicId)).size;
     let planned = 0;
     Object.keys(data.dayPlans || {}).forEach(d => {
@@ -364,16 +408,19 @@
     // consistent with the top-level fieldVisits and the scorecard.
     const byRep = Object.create(null);
     vis.forEach(v => {
-      const r = byRep[v.rep] || (byRep[v.rep] = { rep: v.rep, visits: 0, orders: 0, revenue: 0, contacts: 0 });
-      if(!v.orderOnly && !v.callOnly) r.visits++;
+      const r = byRep[v.rep] || (byRep[v.rep] = { rep: v.rep, visits: 0, led: 0, withOrder: 0, orders: 0, revenue: 0, contacts: 0 });
       if(v.orderTaken) r.orders++;
       r.revenue += v.orderTotal || 0;
-      r.contacts += contactCount(v);
+    });
+    Object.keys(byRep).forEach(n => {
+      const r = byRep[n], hers = fieldVisitsOf(inR, n), own = fieldVisitsOf(inR.filter(v => v.rep === n));
+      r.visits = hers.length; r.led = own.length; r.withOrder = own.filter(v => v.orderTaken).length;
+      r.contacts = hers.reduce((s, v) => s + contactCount(v), 0);
     });
     return {
       totalActivity: vis.length, fieldVisits: fieldVisits.length, calls: calls.length,
       orders: orders.length, revenue, discount, contacts, clinicsCovered,
-      conversion: fieldVisits.length ? Math.round(orders.length / fieldVisits.length * 100) : 0,
+      conversion: led.length ? Math.round(led.filter(v => v.orderTaken).length / led.length * 100) : 0, // phone orders are not visits that ordered
       planned, events: events.length, followUpsDue: followUpsDue.length, tasksDue: tasksDue.length,
       perRep: Object.values(byRep).sort((a, b) => b.revenue - a.revenue),
     };
@@ -620,9 +667,9 @@
 
     // 9. One rep converts far better than another → pair them up (team view only).
     if(repFilter === 'all' && s.perRep.length >= 2){
-      const enough = s.perRep.filter(r => r.visits >= 5);
+      const enough = s.perRep.filter(r => r.led >= 5);
       if(enough.length >= 2){
-        const conv = r => Math.round(r.orders / r.visits * 100);
+        const conv = r => Math.round(r.withOrder / r.led * 100);
         const sorted = enough.slice().sort((a, b) => conv(b) - conv(a));
         const top = sorted[0], low = sorted[sorted.length - 1];
         if(conv(top) - conv(low) >= 25){
@@ -1136,12 +1183,12 @@
         wSum = clinics.reduce(function(s2, c){ return s2 + weights[c.id]; }, 0);
       }
       clinics.forEach(function(c){
-        var share = Math.round(amount * weights[c.id] / wSum * 100) / 100;
+        var share = Math.round(amount * weights[c.id] / wSum * 1000) / 1000;
         if(share <= 0) return;
         out.byClinic[c.id].byBrand[brand] = share;
-        out.byClinic[c.id].total = Math.round((out.byClinic[c.id].total + share) * 100) / 100;
+        out.byClinic[c.id].total = Math.round((out.byClinic[c.id].total + share) * 1000) / 1000;
       });
-      out.totals.target = Math.round((out.totals.target + amount) * 100) / 100;
+      out.totals.target = Math.round((out.totals.target + amount) * 1000) / 1000;
     });
     return out;
   }
@@ -1219,7 +1266,7 @@
     } else add(opts.allRows, false);
     var cands = Object.keys(stats).map(function(pn){
       var a = stats[pn];
-      return { product: pn, price: Math.round(a.v / a.q * 100) / 100, popularity: a.q, mine: a.mine };
+      return { product: pn, price: Math.round(a.v / a.q * 1000) / 1000, popularity: a.q, mine: a.mine };
     }).filter(function(x){ return x.price > 0; });
     cands.sort(function(a, b){ return (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || b.popularity - a.popularity; });
     if(!cands.length){
@@ -1236,7 +1283,7 @@
       var share = gap * Math.max(1, c.popularity) / popSum;
       var units = Math.max(1, Math.ceil(share / c.price));
       return { product: c.product, price: c.price, units: units,
-        amount: Math.round(units * c.price * 100) / 100, mine: c.mine };
+        amount: Math.round(units * c.price * 1000) / 1000, mine: c.mine };
     });
   }
   // ==== CROSS-SELL / UP-SELL ====
@@ -1351,14 +1398,14 @@
         k.qty += l.qty; k.net += l.net;
       }
     });
-    out.net = Math.round(out.net * 100) / 100;
+    out.net = Math.round(out.net * 1000) / 1000;
 
     var myCats = Object.keys(myCat);
     out.catsBought = myCats.length;
     out.bought = Object.keys(mineByProduct).map(function(k){ return mineByProduct[k]; })
       .sort(function(a, b){ return b.net - a.net; })
       .map(function(b){ return { product: b.product, brand: b.brand, cat: b.cat,
-        units: b.qty, net: Math.round(b.net * 100) / 100, lastDate: b.last, times: b.times }; })
+        units: b.qty, net: Math.round(b.net * 1000) / 1000, lastDate: b.last, times: b.times }; })
       .slice(0, Math.max(limit, 5));
 
     // Cross-sell: a category comparable clinics buy and this one never has.
@@ -1406,9 +1453,9 @@
         var buyers = Object.keys(pp.clinics).filter(function(id){ return id !== me.id; }).length;
         if(!buyers) return;
         ups.push({ product: pn, brand: pp.brand, cat: cat,
-          price: Math.round(price * 100) / 100, from: Math.round(mineAvg * 100) / 100,
+          price: Math.round(price * 1000) / 1000, from: Math.round(mineAvg * 1000) / 1000,
           buyers: buyers, lift: price / mineAvg,
-          reason: 'They buy ' + cat + ' at about ' + money(Math.round(mineAvg * 100) / 100) +
+          reason: 'They buy ' + cat + ' at about ' + money(Math.round(mineAvg * 1000) / 1000) +
             ' a unit — this is the step up, and ' + buyers + ' other clinic' + (buyers === 1 ? ' takes' : 's take') + ' it' });
       });
     });
@@ -1935,7 +1982,7 @@
       if(repFilter !== 'all' && rep !== repFilter) return;
       sum += r.net; // DSR basis: every line of the rep's salesman, channels included
     }); });
-    return Math.round(sum * 100) / 100;
+    return Math.round(sum * 1000) / 1000;
   }
   function addDaysStr(d, n){ var x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return localDateStr(x); }
   // Month-to-date ERP sales per rep. `asOf` = the rep's latest invoice;
@@ -2054,33 +2101,29 @@
         if(sp[i].from > addDaysStr(end, ERP_GAP_DAYS + 1)) break; // a hole: coverage ends before it
         if(sp[i].to > end) end = sp[i].to;
       }
-      map[rep] = { amount: Math.round(sums[rep] * 100) / 100, asOf: asOf[rep], covered: end || asOf[rep], complete: complete };
+      map[rep] = { amount: Math.round(sums[rep] * 1000) / 1000, asOf: asOf[rep], covered: end || asOf[rep], complete: complete };
     });
     return map;
   }
-  // Parts of a total, in KD with 2 decimals, that add up to the total as
-  // shown: each part rounded to the fils, then to the cent, and the cents the
-  // rounding left over go to the parts with the largest remainder — so no part
-  // moves by more than one cent and a part of 0 stays 0.
+  // Parts of a total, in KD to the fils (3 decimals), that add up to the total
+  // as shown: each part is rounded to the fils, and the fils the rounding left
+  // over or took too many go one by one to the largest parts, so a part of 0
+  // stays 0. (The name is from the two-decimal days; harnesses use it.)
   function centsSplit(parts, total){
     var fils = parts.map(function(x){ return Math.round((Number(x) || 0) * 1000); });
-    var cents = fils.map(function(f){ return Math.floor(f / 10); });
-    var rem = fils.map(function(f, i){ return f - cents[i] * 10; });
-    var left = Math.round((Number(total) || 0) * 100) - cents.reduce(function(s, c){ return s + c; }, 0);
-    var order = rem.map(function(x, i){ return i; }).sort(function(a, b){ return rem[b] - rem[a] || a - b; });
-    for(var k = 0; left > 0 && k < order.length; k++){ if(rem[order[k]] > 0){ cents[order[k]]++; left--; } }
-    if(left !== 0 && parts.length){ // only a total that is not these parts' own sum gets here: the largest part takes it
-      var big = 0; for(var j = 1; j < fils.length; j++) if(Math.abs(fils[j]) > Math.abs(fils[big])) big = j;
-      cents[big] += left;
-    }
-    return cents.map(function(c){ return c / 100; });
+    var left = Math.round((Number(total) || 0) * 1000) - fils.reduce(function(s, f){ return s + f; }, 0);
+    var order = fils.map(function(x, i){ return i; }).sort(function(a, b){ return Math.abs(fils[b]) - Math.abs(fils[a]) || a - b; });
+    var step = left > 0 ? 1 : -1;
+    for(var k = 0; left !== 0 && k < order.length; k++){ if(fils[order[k]] !== 0){ fils[order[k]] += step; left -= step; } }
+    if(left !== 0 && order.length) fils[order[0]] += left; // only a total that is not these parts' own sum gets here: the largest part takes it
+    return fils.map(function(f){ return f / 1000; });
   }
   function erpMonthEnd(m){ var ds = getMonthDates(m + '-01'); return ds[ds.length - 1]; }
   // ---- Who bought in a month, on the month figure's own lines (v115) ----
   // The Clinics screen's ERP card lists the month's customers from the lines
   // erpMtd reads (erpMonthLines), so the card adds up to the month figure:
   // per person, clinics (linked to a clinic or not) + online / channels +
-  // ignored accounts = monthAchievement, to the cent. Ignored accounts stay
+  // ignored accounts = monthAchievement, to the fils. Ignored accounts stay
   // out of the list (their invoices count in the month for the salesman who
   // issued them); lines that count for nobody in the team are in neither.
   // opts = { rep: a name | 'all' (default), month: 'YYYY-MM' (default: the
@@ -2141,7 +2184,7 @@
       if(r.date > a.last) a.last = r.date;
       if(!last || r.date > last) last = r.date;
     });
-    var c2 = function(x){ return Math.round(x * 100) / 100; };
+    var c2 = function(x){ return Math.round(x * 1000) / 1000; };
     var accounts = keys.map(function(k){ var a = acc[k];
       return { key: a.key, name: a.name, clinicId: a.clinicId, channel: a.channel, family: a.family,
         reps: a.order.slice().sort(function(x, y){ return a.people[y] - a.people[x] || erpCmp(x, y); }),
@@ -2151,7 +2194,7 @@
       var sp = centsSplit([pp.clinics, pp.channels, pp.ignored], total);
       return { rep: n, total: total, clinics: sp[0], channels: sp[1], ignored: sp[2] }; })
       .sort(function(x, y){ return y.total - x.total || erpCmp(x.rep, y.rep); });
-    var cents = function(f){ return Math.round(people.reduce(function(s, x){ return s + Math.round(x[f] * 100); }, 0)) / 100; };
+    var cents = function(f){ return Math.round(people.reduce(function(s, x){ return s + Math.round(x[f] * 1000); }, 0)) / 1000; };
     var files = 0, missing = 0;
     all.forEach(function(p){ if(over(p, from, to)){ if(p.rowsMissing) missing++; else files++; } });
     // the window's month figures, once: the screen compares with them, and one
@@ -2353,6 +2396,74 @@
   // as matching every line, without the wait on a year of files.
   // A pass kept per data state (erpShareKept) gives its own list — the same lines, worked out once for that state; it is
   // only read (fresh: worked out here all the same).
+  // ---- An order and its invoice (the owner's rule of 22 Dec) ----
+  // An order logged on a visit says what was discussed and that the visit turned into an order; the sale itself is the
+  // invoice. For each order (a visit or a phone order at a clinic) this finds the invoices of the same clinic dated
+  // from the order's day to ORDER_INVOICE_DAYS later that carry an ordered product, or failing that an ordered brand.
+  // An invoice belongs to ONE order: the one that names its product, not invoiced yet, the latest first.
+  //   invoiced  – at least one invoice found
+  //   none      – the sales files cover every one of those days and there is no such invoice
+  //   waiting   – the days are not over, or no sales file covers them yet
+  // Nothing here is a sales figure: achieved sales stay monthAchievement's, from the files alone.
+  // data: digestData() + products [{id, _key, name, brand}]; opts {from, to, rep, days}.
+  var ORDER_INVOICE_DAYS = 30;
+  // The lines of a visit's orders, whatever its age: orders[].items, or the older orderItems — a list, or {product: quantity}.
+  function orderLinesOf(v){
+    var one = function(x){ return Array.isArray(x) ? x.filter(Boolean) : x && typeof x === 'object' ? Object.keys(x).filter(function(k){ return Number(x[k]) > 0; }).map(function(k){ return { productId: k, qty: Number(x[k]) }; }) : []; };
+    var os = Array.isArray(v && v.orders) ? [].concat.apply([], v.orders.map(function(o){ return one(o && o.items); })) : [];
+    return os.length ? os : one(v && v.orderItems);
+  }
+  function orderInvoices(data, opts){
+    opts = opts || {};
+    var span = opts.days || ORDER_INVOICE_DAYS, today = data.today, prod = Object.create(null);
+    (data.products || []).forEach(function(p){ if(p.id != null) prod[p.id] = p; if(p._key != null) prod[p._key] = p; });
+    var orders = [], byClinic = Object.create(null);
+    (data.visits || []).forEach(function(v){
+      if(!v || !v.orderTaken || !v.date) return;
+      var names = Object.create(null), brands = Object.create(null);
+      orderLinesOf(v).forEach(function(it){
+        var p = prod[it.productId], n = productNameKey(p ? p.name : it.name), b = normBrand(p ? p.brand : it.brand || '');
+        if(n) names[n] = 1; if(b) brands[b] = 1; });
+      var o = { id: v.id, visit: v, rep: v.rep, clinicId: v.clinicId || null, date: v.date, until: addDaysStr(v.date, span), total: Number(v.orderTotal) || 0, names: Object.keys(names), brands: brands, docs: [] };
+      orders.push(o); if(o.clinicId) (byClinic[o.clinicId] || (byClinic[o.clinicId] = [])).push(o);
+    });
+    var inv = Object.create(null), list = [];
+    if(orders.length) erpAttributedRows(data).forEach(function(x){
+      var r = x.r; if(!x.clinicId || !byClinic[x.clinicId] || r.type === 'return' || !(r.net > 0)) return;
+      var k = x.clinicId + '|' + r.doc, i = inv[k] || (list.push(inv[k] = { doc: r.doc, date: r.date, clinicId: x.clinicId, net: 0, names: Object.create(null), brands: Object.create(null) }), inv[k]);
+      i.net += r.net; var n = productNameKey(r.product), b = normBrand(r.brand); if(n) i.names[n] = 1; if(b) i.brands[b] = 1;
+    });
+    list.sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : a.doc < b.doc ? -1 : 1; }).forEach(function(i){
+      var best = null, bs = 0, has = Object.keys(i.names);
+      byClinic[i.clinicId].forEach(function(o){
+        if(i.date < o.date || i.date > o.until) return;
+        var same = o.names.some(function(n){ return i.names[n] || (n.length > 5 && has.some(function(h){ return h.length > 5 && ((' ' + h + ' ').indexOf(' ' + n + ' ') >= 0 || (' ' + n + ' ').indexOf(' ' + h + ' ') >= 0); })); });
+        var sc = same ? 4 : Object.keys(o.brands).some(function(b){ return i.brands[b]; }) ? 1 : 0;
+        if(!sc) return;
+        if(!o.docs.length) sc += 2;
+        if(!best || sc > bs || (sc === bs && (o.date > best.date || (o.date === best.date && (o.visit.ts || 0) > (best.visit.ts || 0))))){ best = o; bs = sc; }
+      });
+      if(best) best.docs.push({ doc: i.doc, date: i.date, net: erpR3(i.net), by: bs >= 4 ? 'product' : 'brand' });
+    });
+    var spans = erpPeriodsOf(data.erpSales).map(function(p){ return { from: p.from, to: p.to > today ? today : p.to }; }).sort(function(a, b){ return a.from < b.from ? -1 : 1; });
+    var covered = function(a, b){ var d = a; spans.forEach(function(s){ if(s.from <= d && s.to >= d) d = addDaysStr(s.to, 1); }); return d > b; };
+    return orders.filter(function(o){ return (!opts.from || o.date >= opts.from) && (!opts.to || o.date <= opts.to) && (!opts.rep || opts.rep === 'all' || o.rep === opts.rep); }).map(function(o){
+      var n = o.docs.length;
+      return { id: o.id, rep: o.rep, clinicId: o.clinicId, date: o.date, total: o.total, docs: o.docs, net: erpR3(o.docs.reduce(function(a, d){ return a + d.net; }, 0)),
+        status: n ? 'invoiced' : o.clinicId && covered(o.date, o.until) ? 'none' : 'waiting', days: n ? daysBetween(o.date, o.docs[0].date) : null, until: o.until }; });
+  }
+  // How far each person's visits went: field visits she led -> those that ordered -> those whose order was invoiced.
+  // The first two are the conversion every screen shows; phone orders are not visits and stay out.
+  function orderFunnel(data, opts){
+    opts = opts || {};
+    var links = Object.create(null); (opts.links ? Array.from(opts.links.values()) : orderInvoices(data, opts)).forEach(function(l){ links[l.id] = l; }); // links: a caller's own pass, one for everyone
+    var led = fieldVisitsOf((data.visits || []).filter(function(v){ return (!opts.from || v.date >= opts.from) && (!opts.to || v.date <= opts.to) && (!opts.rep || opts.rep === 'all' || v.rep === opts.rep); }));
+    var out = { visits: led.length, orders: 0, invoiced: 0, waiting: 0, none: 0, conversion: null, days: null }, sum = 0;
+    led.forEach(function(v){ if(!v.orderTaken) return; out.orders++; var l = links[v.id]; out[l ? l.status : 'waiting']++; if(l && l.days != null) sum += l.days; });
+    if(out.visits) out.conversion = Math.round(out.orders / out.visits * 100);
+    if(out.invoiced) out.days = Math.round(sum / out.invoiced);
+    return out;
+  }
   function erpAttributedRows(data, fresh){
     var es = data.erpSales, clinics = data.clinics || [], sh = erpShareOf(data), ctx = sh ? null : erpCtxOf(es), rows = [];
     if(sh && sh.attributed && !fresh) return sh.attributed();
@@ -2855,7 +2966,7 @@
     var wd = Math.max(1, days.length), share = Math.min(1, wd / S.workdaysPerMonth);
     var clamp = function(x){ return Math.max(0, Math.min(1, x)); };
     var visits = (data.visits || []).filter(function(v){ return v && v.date >= from && v.date <= to; });
-    var field = visits.filter(function(v){ return isFieldVisit(v) && repWasThere(v, rep); });
+    var field = fieldVisitsOf(visits, rep);
     var led = field.filter(function(v){ return v.rep === rep; });
     var events = data.events || [];
     var items = {};
@@ -3049,9 +3160,9 @@
     var perRep = {};
     reps.forEach(function(rep){
       var mine = vis.filter(function(v){ return repWasThere(v, rep); }), led = mine.filter(function(v){ return v.rep === rep; });
-      var field = mine.filter(isFieldVisit);
-      var docs = {}, prods = {}, clin = {}, cdays = {};
-      field.forEach(function(v){ if(v.clinicId) clin[v.clinicId] = 1; cdays[v.clinicId + '|' + v.date] = 1; (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ docs[v.clinicId + '|' + id] = 1; }); (v.products || []).forEach(function(p){ prods[p] = 1; }); });
+      var field = fieldVisitsOf(mine);
+      var docs = {}, prods = {}, clin = {};
+      field.forEach(function(v){ if(v.clinicId) clin[v.clinicId] = 1; (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ docs[v.clinicId + '|' + id] = 1; }); (v.products || []).forEach(function(p){ prods[p] = 1; }); });
       var aAll = clinics.filter(function(c){ return c.rep === rep && c.cls === 'A'; });
       var aSeen = aAll.filter(function(c){ return visM.some(function(v){ return v.clinicId === c.id && repWasThere(v, rep); }); });
       var t = targetOf(data, rep, to.slice(0, 7));
@@ -3065,7 +3176,7 @@
         // the month's verdict by the one pace rule (paceOf, the Today card's): an even share of the target over the working
         // days (Sun–Thu) to the day her files reach — { state, pct, done, total }; none without a sales file
         paceRule: t.revenue > 0 && ach.basis === 'erp' && ach.asOf ? (function(w){ var P = paceOf(ach.amount, t.revenue, w.done, w.total); return P ? { state: P.state, pct: P.pct, done: w.done, total: w.total, asOf: ach.asOf } : null; })(monthWorkdays(to.slice(0, 7), ach.asOf)) : null,
-        fieldVisits: Object.keys(cdays).length, logged: led.filter(isFieldVisit).length, calls: mine.filter(function(v){ return v.callOnly; }).length,
+        fieldVisits: field.length, logged: fieldVisitsOf(led).length, calls: mine.filter(function(v){ return v.callOnly; }).length,
         phoneOrders: mine.filter(function(v){ return v.orderOnly; }).length,
         joint: field.filter(function(v){ return visitWith(v).length > 0; }).length,
         clinics: Object.keys(clin).length, doctorsMet: Object.keys(docs).length, productsPresented: Object.keys(prods).length,
@@ -3120,12 +3231,12 @@
     for(var hi = 7; hi >= 0; hi--){
       var hs = addDaysStr(from, -7 * hi), he = hi === 0 ? to : addDaysStr(hs, 6), hcov = covered(hs, he);
       var hw = erpWinsInRange(rows, hs, he, clinics), mineW = function(x){ return reps.indexOf(x.rep) >= 0; };
-      var hv = (data.visits || []).filter(function(v){ return v && v.date >= hs && v.date <= he && isFieldVisit(v); });
-      var hByRep = {}, hFv = {}, hDocs = {};   // a visit = one clinic on one day, however many people logged it
+      var hv = (data.visits || []).filter(function(v){ return v && v.date >= hs && v.date <= he; }); hv = fieldVisitsOf(hv, reps);
+      var hByRep = {}, hDocs = {};
       var hRepCov = {};
       reps.forEach(function(rep){ hRepCov[rep] = hi === 0 ? repCovered(hs, he, rep) : repCoveredFull(hs, he, rep);   // this week may be partial: it can only understate
         hByRep[rep] = hcov && hRepCov[rep] ? sum(hs, he, rep) : null;
-        hv.forEach(function(v){ if(!repWasThere(v, rep)) return; hFv[v.clinicId + '|' + v.date] = 1; (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ hDocs[v.clinicId + '|' + id] = 1; }); }); });
+        hv.forEach(function(v){ if(!repWasThere(v, rep)) return; (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ hDocs[v.clinicId + '|' + id] = 1; }); }); });
       var hInv = hw.invoices.filter(function(i){ return mineW(i) && i.net > 0; }), hAcc = {};
       hInv.forEach(function(i){ if(!i.channel) hAcc[i.account] = 1; });
       var newOk = hcov && reps.some(function(r){ return winsOk(r, hs); }); keepWins(hw, hs);
@@ -3134,7 +3245,7 @@
         invoices: hcov ? hInv.length : null, accounts: hcov ? Object.keys(hAcc).length : null,
         placements: newOk ? hw.placements.filter(mineW).length : null, newAccounts: newOk ? hw.newAccounts.filter(mineW).length : null,
         reactivated: newOk ? hw.reactivated.filter(mineW).length : null, samples: hcov ? hw.samples.filter(mineW).length : null,
-        fieldVisits: Object.keys(hFv).length, doctorsMet: Object.keys(hDocs).length, discount: hcov ? discountIn(hs, he).discount : null, repCovered: hRepCov });
+        fieldVisits: hv.length, doctorsMet: Object.keys(hDocs).length, discount: hcov ? discountIn(hs, he).discount : null, repCovered: hRepCov });
     }
     // the week's best-selling products (team, invoices with a value; internal
     // marketing moves excluded) and the photos taken on the week's visits
@@ -3186,12 +3297,12 @@
       returnsPct: saleNet > 0 ? Math.round(retNet / saleNet * 1000) / 10 : null, moods: moods };
     var team = { week: sum(from, to), prevWeek: sum(pFrom, pTo), mtd: 0, target: 0 };
     // team field counts are DISTINCT: a clinic on a day, a doctor, a clinic, a product — once each
-    var tDays = {}, tClin = {}, tDocs = {}, tProds = {}, tFu = {};
+    var tClin = {}, tDocs = {}, tProds = {}, tFu = {};
     vis.forEach(function(v){ if(!isFieldVisit(v) || !reps.some(function(r){ return repWasThere(v, r); })) return;
-      tDays[v.clinicId + '|' + v.date] = 1; if(v.clinicId) tClin[v.clinicId] = 1; (v.products || []).forEach(function(pid){ tProds[pid] = 1; });
+      if(v.clinicId) tClin[v.clinicId] = 1; (v.products || []).forEach(function(pid){ tProds[pid] = 1; });
       (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ tDocs[v.clinicId + '|' + id] = 1; });
       if(v.nextFollowUp && reps.indexOf(v.rep) >= 0) tFu[v.clinicId] = 1; });
-    team.fieldVisits = Object.keys(tDays).length; team.clinics = Object.keys(tClin).length; team.doctorsMet = Object.keys(tDocs).length;
+    team.fieldVisits = fieldVisitsOf(vis, reps).length; team.clinics = Object.keys(tClin).length; team.doctorsMet = Object.keys(tDocs).length;
     team.productsPresented = Object.keys(tProds).length; team.followUpClinics = Object.keys(tFu).length;
     reps.forEach(function(rep){ team.mtd += perRep[rep].mtd; if(perRep[rep].target) team.target += perRep[rep].target; });
     team.week = rnd(reps.reduce(function(s, rep){ return s + perRep[rep].week; }, 0));
@@ -3367,7 +3478,7 @@
         var ach = monthAchievement(rep, d2, mtd), t = targetOf(data, rep, m);
         var sales = covered && ach.basis === 'erp' && ach.asOf ? rnd(ach.amount) : null;   // a file without this rep's salesman says nothing about her
         var sameDays = sales == null ? null : rnd(same === to ? ach.amount : monthAchievement(rep, d3, mtdSame).amount);
-        var mine = vis.filter(function(v){ return repWasThere(v, rep); }), docs = {};
+        var mine = fieldVisitsOf(vis, rep), docs = {};
         mine.forEach(function(v){ (v.doctorIds && v.doctorIds.length ? v.doctorIds : (v.doctorId ? [v.doctorId] : [])).forEach(function(id){ docs[v.clinicId + '|' + id] = 1; }); });
         var newOk = covered && earliest && earliest <= addDaysStr(from, -28);   // a month of earlier invoices, or every account looks new
         var logged = (data.visits || []).some(function(v){ return v && v.date >= from && v.date <= to && repWasThere(v, rep); });
@@ -3382,7 +3493,7 @@
         };
       });
       var sumOf = function(f){ var any = false, s = 0; reps.forEach(function(r){ var v = row.byRep[r][f]; if(v != null){ any = true; s += v; } }); return any ? rnd(s) : null; };
-      row.team = { sales: sumOf('sales'), sameDays: sumOf('sameDays'), target: sumOf('target'), fieldVisits: sumOf('fieldVisits'), doctorsMet: sumOf('doctorsMet'),
+      row.team = { sales: sumOf('sales'), sameDays: sumOf('sameDays'), target: sumOf('target'), fieldVisits: fieldVisitsOf(vis, reps).length, doctorsMet: sumOf('doctorsMet'),
         newAccounts: sumOf('newAccounts'), placements: sumOf('placements') };
       var withT = reps.filter(function(r){ return row.byRep[r].target && row.byRep[r].sales != null; });   // as teamAchievement: reps with a target only
       var tg = withT.reduce(function(a, r){ return a + row.byRep[r].target; }, 0), ts = withT.reduce(function(a, r){ return a + row.byRep[r].sales; }, 0);
@@ -3733,7 +3844,7 @@
     var dmAr = function(d){ return parseInt(d.slice(8, 10), 10) + ' ' + STORY_MONTHS_AR[mi(d)]; };
     var range = function(a, b){ return a.slice(0, 7) === b.slice(0, 7) ? parseInt(a.slice(8, 10), 10) + '–' + dm(b) : dm(a) + ' – ' + dm(b); };
     var kd = function(n){ return (n < -0.5 ? '−' : '') + 'KD ' + Math.round(Math.abs(n)).toLocaleString('en-US'); };
-    var kd2 = function(n){ return 'KD ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var kd2 = function(n){ return 'KD ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); };
     var num = function(n){ return Math.round(n).toLocaleString('en-US'); };
     var pct = function(x){ return Math.round(x * 100) + '%'; };
     var pl = function(n, one, many){ return n + ' ' + (n === 1 ? one : many); };
@@ -3750,7 +3861,7 @@
     var L = opts.lang === 'ar', T = function(en, ar){ return L ? ar : en; };
     var arW = function(n, one, two, few, many){ return n === 1 ? one : n === 2 ? two : (n >= 3 && n <= 10) || n === 0 ? few : many; };   // the noun alone, for a number shown apart
     var kdS = function(n){ return L ? (n < -0.5 ? '−' : '') + num(Math.abs(n)) + ' د.ك' : kd(n); };
-    var kd2S = function(n){ var v = Number(n) || 0; return L ? (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' د.ك' : kd2(v).replace('KD -', '−KD '); };
+    var kd2S = function(n){ var v = Number(n) || 0; return L ? (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' د.ك' : kd2(v).replace('KD -', '−KD '); };
     var dmS = function(d){ return L ? dmAr(d) : dm(d); };
     var rangeS = function(a, b){ return !L ? range(a, b) : a.slice(0, 7) === b.slice(0, 7) ? parseInt(a.slice(8, 10), 10) + '–' + dmAr(b) : dmAr(a) + ' – ' + dmAr(b); };
     var listS = function(a){ return L ? andAr(a) : andList(a); };
@@ -3804,7 +3915,7 @@
     var mixParts = [['existing', T('clinics that already buy', 'عيادات من عملائنا الحاليين'), 'عيادات عملائنا الحاليين'], ['newAccounts', T('new accounts', 'حسابات جديدة'), 'الحسابات الجديدة'], ['channel', T('My Fatoorah and individual customers', 'عملاء My Fatoorah والأفراد'), 'عملاء My Fatoorah والأفراد'], ['other', T('internal moves', 'حركات داخلية'), 'الحركات الداخلية'], ['returns', T('returns', 'مرتجعات'), 'المرتجعات']];
     var grossSales = ['existing', 'newAccounts', 'channel', 'other'].reduce(function(t, k){ return t + Math.max(0, mx[k] || 0); }, 0);
     // shares of the sales before returns, so the bar adds up to 100%; returns are their own share of those sales
-    money.mix = cov && grossSales > 0 ? mixParts.filter(function(m){ return Math.abs(mx[m[0]] || 0) >= 0.005; }).map(function(m){ return { key: m[0], label: m[1], ar: m[2], kd: mx[m[0]], share: mx[m[0]] / grossSales }; }) : [];
+    money.mix = cov && grossSales > 0 ? mixParts.filter(function(m){ return Math.abs(mx[m[0]] || 0) >=0.0005; }).map(function(m){ return { key: m[0], label: m[1], ar: m[2], kd: mx[m[0]], share: mx[m[0]] / grossSales }; }) : [];
     money.salesBeforeReturns = Math.round(grossSales * 1000) / 1000;
     money.firstTimeKd = mx.firstTime || 0;
     money.concentration = cov && mx.top && mx.top.share >= 0.5 ? mx.top : null;
@@ -4125,7 +4236,7 @@
     if(w.salesCovered && top.length){
       var lead = (w.reps || []).slice().sort(function(a, b){ return w.perRep[b].week - w.perRep[a].week; })[0];
       if(lead && w.perRep[lead].week > 0) add(60, lead + ' led the week with ' + kd(w.perRep[lead].week) + ' invoiced (' + w.perRep[lead].invoices + ' invoice' + (w.perRep[lead].invoices === 1 ? '' : 's') + ').');
-      add(58, 'Largest invoice of the week: KD ' + groupThousands(top[0].net.toFixed(2)) + ' — ' + top[0].account + ' (' + top[0].rep + ').');
+      add(58, 'Largest invoice of the week: KD ' + groupThousands(top[0].net.toFixed(3)) + ' — ' + top[0].account + ' (' + top[0].rep + ').');
       if(cur && cur.invoices) add(50, cur.invoices + ' invoice' + (cur.invoices === 1 ? '' : 's') + ' to ' + cur.accounts + ' account' + (cur.accounts === 1 ? '' : 's') + ' this week.');
     }
     if(wins.samples.length) add(40, 'Samples placed at ' + wins.samples.length + ' account' + (wins.samples.length === 1 ? '' : 's') + ' to open the next orders.');
@@ -4187,7 +4298,7 @@
     var mtd = erpMtd(data), rows = [];
     (reps || []).forEach(function(r){ var t = (data.targets || {})[r] || {}; if(t.revenue > 0) rows.push({ rep: r, goal: t.revenue, ach: monthAchievement(r, data, mtd).amount }); });
     var goal = rows.reduce(function(s, x){ return s + x.goal; }, 0), ach = rows.reduce(function(s, x){ return s + (x.ach || 0); }, 0);
-    return { n: rows.length, goal: Math.round(goal * 100) / 100, ach: Math.round(ach * 100) / 100, pct: goal > 0 ? Math.round(ach / goal * 100) : null, rows: rows };
+    return { n: rows.length, goal: Math.round(goal * 1000) / 1000, ach: Math.round(ach * 1000) / 1000, pct: goal > 0 ? Math.round(ach / goal * 100) : null, rows: rows };
   }
 
   // ---- MANAGEMENT DASHBOARD (supervisor, v123) ----
@@ -4219,7 +4330,7 @@
     var total = workingDaysBetween(from, to), done = cut ? workingDaysBetween(from, cut) : 0;
     return { total: total, done: done, left: total - done, asOf: cut };
   }
-  function xdR2(x){ return Math.round(x * 100) / 100; }
+  function xdR2(x){ return Math.round(x * 1000) / 1000; }
   function xdSum(a, f){ return a.reduce(function(s, x){ return s + (Number(f(x)) || 0); }, 0); }
   function xdMax(a){ return a.reduce(function(m, x){ return x && (!m || x > m) ? x : m; }, null); }
   function xdMin(a){ return a.reduce(function(m, x){ return x && (!m || x < m) ? x : m; }, null); }
@@ -4325,7 +4436,7 @@
       Object.keys(byB).sort().forEach(function(b){
         var list = byB[b], sp = centsSplit(list.map(function(x){ return x.net; }), f.brands[b] || 0);
         list.forEach(function(x, i){
-          var row = rows[x.key], c = Math.round(sp[i] * 100);
+          var row = rows[x.key], c = Math.round(sp[i] * 1000);
           if(!row){ row = rows[x.key] = { key: x.key, name: x.name, brand: x.brand, cents: 0, qty: 0, docs: Object.create(null), byRep: Object.create(null) }; order.push(x.key); }
           row.cents += c; row.qty += x.qty; row.byRep[f.rep] = (row.byRep[f.rep] || 0) + c;
           Object.keys(x.docs).forEach(function(dc){ row.docs[dc] = 1; });
@@ -4333,8 +4444,8 @@
       });
     });
     return order.map(function(k){ var x = rows[k], by = Object.create(null);
-      Object.keys(x.byRep).forEach(function(r){ by[r] = x.byRep[r] / 100; });
-      return { key: x.key, name: x.name, brand: x.brand, net: x.cents / 100, qty: Math.round(x.qty * 1000) / 1000, invoices: Object.keys(x.docs).length, byRep: by }; })
+      Object.keys(x.byRep).forEach(function(r){ by[r] = x.byRep[r] / 1000; });
+      return { key: x.key, name: x.name, brand: x.brand, net: x.cents / 1000, qty: Math.round(x.qty * 1000) / 1000, invoices: Object.keys(x.docs).length, byRep: by }; })
       .sort(function(a, b){ return b.net - a.net || erpCmp(a.name, b.name) || erpCmp(a.brand, b.brand); });
   }
   // The month's customers: the Clinics screen's list (monthCustomerSales) for
@@ -4359,17 +4470,17 @@
     var cents = [0, 0, 0, 0], acc = Object.create(null);
     var people = MS.people.map(function(p){
       var f = S.fig[p.rep], total = f && f.measured ? f.amount : p.total, sp = centsSplit(kinds[p.rep] || [0, 0, 0], total), o = mine[p.rep] || Object.create(null);
-      [total, sp[0], sp[1], sp[2]].forEach(function(v, i){ cents[i] += Math.round(v * 100); });
+      [total, sp[0], sp[1], sp[2]].forEach(function(v, i){ cents[i] += Math.round(v * 1000); });
       [0, 1].forEach(function(kind){
         var ks = Object.keys(o).filter(function(k){ return chan[k] === kind; }).sort(), parts = centsSplit(ks.map(function(k){ return o[k]; }), sp[kind]);
-        ks.forEach(function(k, i){ acc[k] = (acc[k] || 0) + Math.round(parts[i] * 100); });
+        ks.forEach(function(k, i){ acc[k] = (acc[k] || 0) + Math.round(parts[i] * 1000); });
       });
       return { rep: p.rep, total: total, clinics: sp[0], channels: sp[1], ignored: sp[2] };
     }).sort(function(x, y){ return y.total - x.total || erpCmp(x.rep, y.rep); });
     var ok = S.got.length > 0;
-    var totals = { total: ok ? cents[0] / 100 : null, clinics: ok ? cents[1] / 100 : null, channels: ok ? cents[2] / 100 : null,
-      ignored: ok ? cents[3] / 100 : null, listed: ok ? (cents[1] + cents[2]) / 100 : null };
-    var accounts = MS.accounts.map(function(a){ return Object.assign({}, a, { net: (acc[a.key] || 0) / 100, cls: xdClsOf(a, byId, fams) }); })
+    var totals = { total: ok ? cents[0] / 1000 : null, clinics: ok ? cents[1] / 1000 : null, channels: ok ? cents[2] / 1000 : null,
+      ignored: ok ? cents[3] / 1000 : null, listed: ok ? (cents[1] + cents[2]) / 1000 : null };
+    var accounts = MS.accounts.map(function(a){ return Object.assign({}, a, { net: (acc[a.key] || 0) / 1000, cls: xdClsOf(a, byId, fams) }); })
       .sort(function(x, y){ return y.net - x.net || erpCmp(x.name, y.name); });
     return { MS: MS, accounts: accounts, totals: totals, people: people, files: MS.files, missing: MS.missing };
   }
@@ -4456,7 +4567,7 @@
     if(current && got.length){
       got.forEach(function(f){
         var done = Math.max(1, workingDaysBetween(from, f.asOf));
-        forecast.byRep[f.rep] = { amount: Math.round(f.amount / done * wd.total * 100) / 100, asOf: f.asOf, done: done, total: wd.total };
+        forecast.byRep[f.rep] = { amount: Math.round(f.amount / done * wd.total * 1000) / 1000, asOf: f.asOf, done: done, total: wd.total };
         forecast.people.push(f.rep);
       });
       forecast.amount = xdR2(sum(got, function(f){ return forecast.byRep[f.rep].amount; }));
@@ -4563,14 +4674,14 @@
     // person led that took an order ÷ the field visits she led (the Report
     // tab's rule: a joint visit's order is its leader's)
     var vis = (data.visits || []).filter(function(v){ return v && typeof v.date === 'string' && v.date >= from && v.date <= to; });
-    var field = vis.filter(function(v){ return isFieldVisit(v) && people.some(function(r){ return repWasThere(v, r); }); });
+    var field = fieldVisitsOf(vis, people);
     var led = field.filter(function(v){ return inP(v.rep); });
     var ord = vis.filter(function(v){ return v.orderTaken && inP(v.rep); });
     var per = Object.create(null);
     people.forEach(function(r){
-      var mine = led.filter(function(v){ return v.rep === r; }), w = mine.filter(function(v){ return v.orderTaken; }).length;
+      var mine = fieldVisitsOf(vis.filter(function(v){ return v.rep === r; })), w = mine.filter(function(v){ return v.orderTaken; }).length;
       var o = ord.filter(function(v){ return v.rep === r; });
-      per[r] = { visits: field.filter(function(v){ return repWasThere(v, r); }).length, led: mine.length, withOrder: w,
+      per[r] = { visits: fieldVisitsOf(vis, r).length, led: mine.length, withOrder: w,
         conversion: mine.length ? Math.round(w / mine.length * 100) : null, orders: o.length, ordersValue: xdR2(sum(o, function(v){ return v.orderTotal; })) };
     });
     var withOrder = led.filter(function(v){ return v.orderTaken; }).length;
@@ -4740,7 +4851,7 @@
     var people = opts.rep && opts.rep !== 'all' ? [opts.rep] : (opts.reps || []).filter(function(r, i, a){ return !!r && a.indexOf(r) === i; });
     var inP = function(r){ return !!r && people.indexOf(r) >= 0; };
     var vis = (data.visits || []).filter(function(v){ return v && typeof v.date === 'string' && v.date >= from && v.date <= today; });
-    var field = vis.filter(function(v){ return isFieldVisit(v) && people.some(function(r){ return repWasThere(v, r); }); });
+    var field = fieldVisitsOf(vis, people);
     var ord = vis.filter(function(v){ return v.orderTaken && inP(v.rep); });
     var out = { from: from, to: today, visits: field.length, orders: ord.length, value: xdR2(xdSum(ord, function(v){ return v.orderTotal; })), sales: null };
     if(!erpPeriodsOf(data.erpSales).some(function(p){ return p.to >= from && p.from <= today; })) return out;
@@ -4808,7 +4919,7 @@
     var P = people || [], inP = function(r){ return !!r && P.indexOf(r) >= 0; }, want = n || 10, days = [];
     for(var d = today; days.length < want && d > addDaysStr(today, -70); d = addDaysStr(d, -1)) if(d === today || isWorkday(d)) days.unshift(d);
     var wk = addDaysStr(today, -7), count = Object.create(null); days.concat([wk]).forEach(function(x){ count[x] = 0; });
-    (visits || []).forEach(function(v){ if(v && Object.prototype.hasOwnProperty.call(count, v.date) && isFieldVisit(v) && (inP(v.rep) || visitWith(v).some(inP))) count[v.date]++; });
+    fieldVisitsOf((visits || []).filter(function(v){ return v && Object.prototype.hasOwnProperty.call(count, v.date); }), P).forEach(function(v){ count[v.date]++; });
     return { days: days.map(function(x){ return { date: x, count: count[x] }; }), today: count[today], weekAgo: count[wk], weekAgoDate: wk };
   }
   // The month-end forecast as it stood on each day of the lines: the invoiced sales from day 1 to that day ÷ the working
@@ -4906,10 +5017,10 @@
       });
       Object.keys(per).forEach(function(who){
         var ks = Object.keys(per[who]).sort(), sp = centsSplit(ks.map(function(k){ return per[who][k]; }), prow.byRep[who] || 0);
-        ks.forEach(function(k, i){ meta[k].cents += Math.round(sp[i] * 100); });
+        ks.forEach(function(k, i){ meta[k].cents += Math.round(sp[i] * 1000); });
       });
       var accounts = kOrder.map(function(k){ var x = meta[k];
-        return { key: x.key, name: x.name, clinicId: x.clinicId, net: x.cents / 100, qty: Math.round(x.qty * 1000) / 1000, invoices: Object.keys(x.docs).length, ignored: x.ignored }; })
+        return { key: x.key, name: x.name, clinicId: x.clinicId, net: x.cents / 1000, qty: Math.round(x.qty * 1000) / 1000, invoices: Object.keys(x.docs).length, ignored: x.ignored }; })
         .sort(function(a, b){ return cmpNet(a, b) || erpCmp(a.name, b.name); });
       var ppl = Object.keys(prow.byRep).map(function(r){ return { rep: r, net: prow.byRep[r] }; }).sort(function(a, b){ return cmpNet(a, b) || erpCmp(a.rep, b.rep); });
       return { kind: 'product', name: prow.name, brand: prow.brand, total: prow.net, qty: prow.qty, accounts: accounts, people: ppl };
@@ -4959,7 +5070,7 @@
       var led = tv.filter(function(v){ return v.rep === rep; });
       b.today = {
         visits: field.length, calls: led.filter(function(v){ return v.callOnly; }).length, phoneOrders: led.filter(function(v){ return v.orderOnly; }).length,
-        orders: led.filter(function(v){ return v.orderTaken; }).length, sales: Math.round(led.reduce(function(s, v){ return s + (v.orderTotal || 0); }, 0) * 100) / 100,
+        orders: led.filter(function(v){ return v.orderTaken; }).length, sales: Math.round(led.reduce(function(s, v){ return s + (v.orderTotal || 0); }, 0) * 1000) / 1000,
         contacts: field.reduce(function(s, v){ return s + contactCount(v); }, 0),
         clinics: field.map(function(v){ return visitLabel(v, v.clinicId ? clinicName(v.clinicId) : '', true) + (v.orderTaken ? ' (' + money(v.orderTotal) + ')' : ''); }),
         reasons: led.filter(function(v){ return !v.orderTaken && v.noOrderReason; }).map(function(v){ return v.noOrderReason; }),
@@ -5706,7 +5817,7 @@
           id: d.id, name: d.name, title: d.title || '', clinicId: c.id, clinicName: c.name,
           rep: c.rep || '', phone: d.phone || '', birthday: d.birthday || '', notes: d.notes || '',
           cadence: cadence, cadenceStatus: cadenceStatus, overdueDays: overdueDays,
-          lastVisit: lastVisit, fieldVisits: dv.filter(isFieldVisit).length,
+          lastVisit: lastVisit, fieldVisits: fieldVisitsOf(dv).length,
           calls: dv.filter(function(v){ return v.callOnly; }).length,
           birthdayIn: daysToBirthday(d.birthday, today),
           handovers: handoverTotals(d.handovers, today, (rxBy[c.id] && rxBy[c.id][d.id]) || []),
@@ -5879,8 +5990,11 @@
     (visits || []).forEach(function(v){
       var key = [v.date, v.rep, v.clinicId, v.callOnly ? 1 : 0, v.orderTotal || 0,
         (v.notes || ''), (v.orders || []).length, rxSig(visitRxLines(v))].join('|') + (v.eventId ? '|e:' + v.eventId : '');   // (v132: an event's day)
-      if(seen[key]){ dup++; return; }
-      seen[key] = 1; unique.push(v);
+      // a double tap = the same visit saved again within 10 minutes; a second real visit to a clinic that day counts
+      // (records without a time, from older versions, are compared by their content alone)
+      var t = Number(v.ts) || 0, prev = seen[key];
+      if(prev && prev.some(function(x){ return !t || !x || Math.abs(t - x) <= 600000; })){ dup++; return; }
+      (prev || (seen[key] = [])).push(t); unique.push(v);
     });
     return { unique: unique, dupCount: dup };
   }
@@ -6003,7 +6117,7 @@
           matched.push({ clinicId: m.clinicId, clinicName: cl ? cl.name : m.clinicId,
             customer: cust, net: agg.net, sret: agg.sret, visits: visitsByClinic[m.clinicId].visits });
         } else {
-          if(!m.clinicId && !unmatchedSet[cust] && Math.abs(agg.net) + Math.abs(agg.sret) > 0.005){
+          if(!m.clinicId && !unmatchedSet[cust] && Math.abs(agg.net) + Math.abs(agg.sret) >0.0005){
             unmatchedSet[cust] = 1; out.unmatchedCustomers.push(cust);
           }
           invoicedNoVisit.push({ customer: cust, net: agg.net, sret: agg.sret,
@@ -6036,7 +6150,7 @@
         app: {
           visits: appVisits.length,
           orders: appVisits.filter(function(v){ return v.orderTaken; }).length,
-          logged: Math.round(appVisits.reduce(function(s, v){ return s + (v.orderTotal || 0); }, 0) * 100) / 100,
+          logged: Math.round(appVisits.reduce(function(s, v){ return s + (v.orderTotal || 0); }, 0) * 1000) / 1000,
           unknownClinic: appVisits.filter(function(v){ return !clinics.some(function(c){ return c.id === v.clinicId; }); }).length,
           zeroOrders: appVisits.filter(function(v){ return v.orderTaken && !(v.orderTotal > 0); }).length,
         },
@@ -7010,7 +7124,7 @@
         }
         if(name){ current = name; found[current] = found[current] || { total: 0, achievedTotal: null, brands: {}, achievedBrands: {} }; }
         if(current && brand){
-          if(target > 0) found[current].brands[brand] = Math.round(target * 100) / 100;
+          if(target > 0) found[current].brands[brand] = Math.round(target * 1000) / 1000;
           if(ach !== 0) found[current].achievedBrands[brand] = Math.round(ach * 1000) / 1000;
         }
       }
@@ -7021,7 +7135,7 @@
     names.forEach(function(nm){
       var f = found[nm];
       var total = f.total || Object.keys(f.brands).reduce(function(s, b){ return s + f.brands[b]; }, 0);
-      total = Math.round(total * 100) / 100;
+      total = Math.round(total * 1000) / 1000;
       if(!map[nm]){ if(total > 0) out.unmatched.push(nm); return; }
       if(!(total > 0)) return;
       var achieved = f.achievedTotal != null ? f.achievedTotal
@@ -7111,7 +7225,7 @@
   // Straight-line month-end projection from the pace so far.
   function forecastMonthEnd(achieved, asOfDay, daysInMonth){
     if(!(asOfDay > 0) || !(daysInMonth > 0)) return 0;
-    return Math.round((achieved / asOfDay) * daysInMonth * 100) / 100;
+    return Math.round((achieved / asOfDay) * daysInMonth * 1000) / 1000;
   }
   // Groups returned value by brand and by customer, largest first.
   // The returned value carried by one ERP row. Two shapes exist in the wild:
@@ -7343,7 +7457,7 @@
       .filter(function(v){ return wantRep(v.rep) || visitWith(v).some(wantRep); });
     // Coverage means a real FIELD visit — a phone call or a remote order does
     // NOT cover a clinic, consistent with the visit count everywhere else.
-    var vis = inWindow.filter(isFieldVisit);
+    var vis = fieldVisitsOf(inWindow);
     var today = opts.today;
     var byClinic = Object.create(null);
     vis.forEach(function(v){ (byClinic[v.clinicId] = byClinic[v.clinicId] || []).push(v); });
@@ -7366,7 +7480,7 @@
         lastDate: list[0].date,
         calls: callsByClinic[c.id] || 0,
         orders: list.filter(function(v){ return v.orderTaken; }).length,
-        revenue: Math.round(list.reduce(function(s, v){ return s + (v.orderTotal || 0); }, 0) * 100) / 100,
+        revenue: Math.round(list.reduce(function(s, v){ return s + (v.orderTotal || 0); }, 0) * 1000) / 1000,
         contacts: list.reduce(function(s, v){ return s + contactCount(v); }, 0),
         nextFollowUp: c.nextFollowUp || null,
         detail: list.map(function(v){
@@ -7427,7 +7541,7 @@
         coveragePct: pool.length ? Math.round(visited.length / pool.length * 100) : 0,
         needsCount: needsVisit.length,
         orders: visited.reduce(function(s, c){ return s + c.orders; }, 0),
-        revenue: Math.round(visited.reduce(function(s, c){ return s + c.revenue; }, 0) * 100) / 100,
+        revenue: Math.round(visited.reduce(function(s, c){ return s + c.revenue; }, 0) * 1000) / 1000,
         contacts: visited.reduce(function(s, c){ return s + c.contacts; }, 0),
       },
     };
@@ -8127,7 +8241,7 @@
     Object.keys(ALERT_DEFAULTS).forEach(function(k){
       var raw = s[k], v = Number(raw), L = ALERT_LIMITS[k];
       var ok = (typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '')) && isFinite(v) && v >= L[0] && v <= L[1];
-      out[k] = !ok ? B[k] : k === 'dropMinKD' ? Math.round(v * 100) / 100 : Math.round(v);
+      out[k] = !ok ? B[k] : k === 'dropMinKD' ? Math.round(v * 1000) / 1000 : Math.round(v);
     });
     return out;
   }
@@ -8288,7 +8402,7 @@
       if(a.basis !== 'erp' || !a.asOf || a.asOf.slice(0, 7) !== m) return;
       var goal = t.revenue, amt = a.amount, P = targetPace(goal, amt, c.today, a.asOf);
       if(P.workedSoFar < c.S.targetMinDays || P.state !== 'behind') return;
-      var E = P.workedSoFar, W = P.totalWork, proj = Math.round(amt / E * W * 100) / 100;
+      var E = P.workedSoFar, W = P.totalWork, proj = Math.round(amt / E * W * 1000) / 1000;
       // the one pace rule's own percentage (paceOf: cut to a whole percent on its word's side — "below 90%" never reads
       // 90); the month-end figure is said without a second percentage of the same ratio (it read 90% beside "Pace: 89%")
       var pace = P.pct, limit = Math.round(P.behindBelow * 100);
@@ -8335,7 +8449,7 @@
       var store = last ? prev : cur;
       store[cl.id] = (store[cl.id] || 0) + r.net;
     });
-    var groups = Object.create(null), order = [], r2 = function(x){ return Math.round(x * 100) / 100; };
+    var groups = Object.create(null), order = [], r2 = function(x){ return Math.round(x * 1000) / 1000; };
     Object.keys(prev).forEach(function(id){
       var was = r2(prev[id]), now = r2(cur[id] || 0);
       if(!(was > 0) || was < c.S.dropMinKD) return;
@@ -8659,8 +8773,8 @@
     uid, localDateStr, todayStr, fmtDate, daysBetween, esc, jsArg, safeUrl, safeImg, clsKey, numAttr, initials,
     money, groupThousands, slugify, getWeekDates, getMonthDates, isWorkday, workingDaysBetween, followStatus, safeParse,
     csvEscape, orderGross, orderNet, orderTotals,
-    computeScoreForVisits, computeRepScore, calcStreak, calendarDayItems, isFieldVisit, repWasThere, visitWith, isEventVisit, visitLabel, eventCheck, eventVisits, EVENT_MAX_DAYS: EVENT_MAX_DAYS, EVENT_BACK_DAYS: EVENT_BACK_DAYS,
-    inRange, filterVisitsByRange, rangeSummary, pctDelta, dormantClinics, missedPlans,
+    computeScoreForVisits, computeRepScore, calcStreak, calendarDayItems, isFieldVisit, fieldVisitsOf, repWasThere, visitWith, isEventVisit, visitLabel, eventCheck, eventVisits, EVENT_MAX_DAYS: EVENT_MAX_DAYS, EVENT_BACK_DAYS: EVENT_BACK_DAYS,
+    inRange, filterVisitsByRange, periodBounds, wholeMonthOf, rangeSummary, pctDelta, dormantClinics, missedPlans,
     contactCount, coachInsights,
     erpNum, erpDate, erpDateOrder, parseCsvText, detectErpColumns, parseErpCsv, parseErpPdfText,
     parseErpFile, levenshtein, guessRepMap, normClinicName, isErpChannel,
@@ -8668,7 +8782,7 @@
     parseTargetsFile, readXlsx, parseDsrTargets, normBrand,
     normDoctorName, splitDoctorNames, dedupeDoctors, mergeDoctorLists, merge3Record, mergeDoctorLists3, mergeDayPlans3, mergeRecycleBin, mergeRecycleBin3, mergeKeyed3, recordHash, deviceCopyDiff, mergePhotos3, sameFirstName,
     unionDoctorsById, possibleDuplicateDoctors, cleanDayPlans, clinicDupKey, possibleDuplicateClinics, clinicNameCompare, mergeDoctorPair, distinctPair, fitsBytes, snapshotPayload, fillSnapThumbs, trimTeamThumbs,
-    unpackErpRows, erpPeriodsOf, erpRevenueRange, erpMtd, erpMonthLines, erpShare, erpShareKept, erpStateKey, erpClinicIndex, erpRowsIn, erpPrepClinics, erpMatcher, erpCtxOf, erpWinsInRange, monthCustomerSales, centsSplit, clinicsMissingFromBackups, clinicNamesFromTasks, erpAddClinicMoves, lostDoctors, crossInvoices, weeklyReport, weeklyHighlights, weeklyStory, weeklyPages, valuePerPerson, clinicInvoices, discountSummary, addDaysStr, arDinar, foldProducts, storyGate, teamSalesLikeForLike, isInternalAccount, monthlyTrend, catalogGaps, productDuplicates, productDuplicatesReport, productNameKey, productGtin, erpProductFacts, productVocab, productLookalikes, productAddCheck, targetOf, kpiScorecard, isGovClinic, KPI_DEFAULTS, KPI_ITEMS, erpAttributedRows, monthAchievement, teamAchievement, dailyDigest,
+    unpackErpRows, erpPeriodsOf, erpRevenueRange, erpMtd, erpMonthLines, erpShare, erpShareKept, erpStateKey, erpClinicIndex, erpRowsIn, erpPrepClinics, erpMatcher, erpCtxOf, erpWinsInRange, monthCustomerSales, centsSplit, clinicsMissingFromBackups, clinicNamesFromTasks, erpAddClinicMoves, lostDoctors, crossInvoices, weeklyReport, weeklyHighlights, weeklyStory, weeklyPages, valuePerPerson, clinicInvoices, orderInvoices, orderFunnel, orderLinesOf, ORDER_INVOICE_DAYS, discountSummary, addDaysStr, arDinar, foldProducts, storyGate, teamSalesLikeForLike, isInternalAccount, monthlyTrend, catalogGaps, productDuplicates, productDuplicatesReport, productNameKey, productGtin, erpProductFacts, productVocab, productLookalikes, productAddCheck, targetOf, kpiScorecard, isGovClinic, KPI_DEFAULTS, KPI_ITEMS, erpAttributedRows, monthAchievement, teamAchievement, dailyDigest,
     monthWorkdays, execDashboard, execWeek, execDrill, planVisitKeys, homeWeeks, homeVisitDays, homeForecastDays, homeKpiMonths,
     visitMonth, visitHome, visitsPartition, visitsAssemble, visitsArchKey, visitsStrayIds, settlePhotoMarks, settlePhotoMark, VISITS_ARCH_PREFIX,
     erpRowsKey, erpSplitForStorage, erpChunkRows, erpChunkKeys, erpAssemble, erpMergeIndex, erpEnforceNoOverlap, ERP_CHUNK_ROWS, ERP_CHUNK_BYTES,

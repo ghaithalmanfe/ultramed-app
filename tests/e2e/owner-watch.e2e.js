@@ -96,7 +96,7 @@ function seed(){
     await page.evaluate(() => openOwnerWatch()); await page.waitForTimeout(150);
     const s2 = await sheetText(page);
     check('W2 a rep\'s direct write: his next refresh lists the clinic made hers and the changed price', /Clinic owners or prices changed outside your screens \(2\)/.test(c2)
-      && /Beta Dental Clinic/.test(s2) && /Owner: Renova → Mariam/.test(s2) && /Plain floss/.test(s2) && /Price: 2\.00 KD → 0\.50 KD/.test(s2), { c2, s2: s2.slice(0, 400) });
+      && /Beta Dental Clinic/.test(s2) && /Owner: Renova → Mariam/.test(s2) && /Plain floss/.test(s2) && /Price: 2\.000 KD → 0\.500 KD/.test(s2), { c2, s2: s2.slice(0, 400) });
     // W3 — Put back: asked first, then saved
     const before = writes.length;
     await tapIn(page, /Put back/, 0); await page.waitForTimeout(150);

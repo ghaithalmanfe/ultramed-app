@@ -104,7 +104,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
       // the whole screen as written, hidden parts too (laptop-only cards on a phone, folded cards), less the cross-invoice notice (the owner's v100 exception)
       html: (() => { const r = document.getElementById('view-today').cloneNode(true); r.querySelectorAll('.ms-cx').forEach(e => e.remove()); return r.innerHTML; })() };
   });
-  const r2 = n => Math.round(n * 100) / 100;
+  const r2 = n => Math.round(n * 1000) / 1000;
   const whole = n => Math.round(n).toLocaleString('en-US');   // the picture's amounts: whole KWD with thousands separators (data-value keeps the fils)
 
   // ======================= the supervisor, laptop =======================
@@ -125,7 +125,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
     out.brands = D.byBrand.rows.filter(b => b.net || b.target).slice(0, 5).map(b => ({ brand: b.brand, pct: b.pct, achieved: b.achieved, goal: b.goal, net: b.net }));
     out.cmp = { sd: D.sameDays.growth != null ? Math.round(D.sameDays.growth * 100) : null, sdPrev: D.sameDays.previous, sdTo: D.sameDays.to, ly: D.lastYear.measured, lyMonth: D.lastYear.month,
       ytd: D.ytd.like.pct, ytdSales: D.ytd.like.sales, ytdTarget: D.ytd.like.target };
-    out.daily = { sum: Math.round(D.daily.days.reduce((a, x) => a + x.net, 0) * 100) / 100, to: D.daily.to, n: D.daily.days.length };
+    out.daily = { sum: Math.round(D.daily.days.reduce((a, x) => a + x.net, 0) * 1000) / 1000, to: D.daily.to, n: D.daily.days.length };
     // the biggest customers: the dashboard's accounts, and the Clinics screen's card (erpDashData) for the same names
     const buyers = erpDashData('all').buyers;
     out.cust = D.customers.accounts.filter(a => !a.channel && a.net > 0).slice(0, 5).map(a => ({ name: a.name, net: a.net, clinics: (buyers.find(b => b.name === a.name) || {}).net }));
@@ -166,7 +166,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
   check('Team: each person\'s ▲/▼ against the same days last month = the growth her own screen gives (execDashboard for her) = the team\'s byPerson',
     truth.reps.every(r => truth.growth[r] != null && s.growth[r] === truth.growth[r] && truth.growth[r] === truth.ownGrowth[r]) && truth.reps.every(r => new RegExp(r.replace(/[.]/g, '\\.') + ' \\d+% [^]*?[▲▼] ' + Math.abs(truth.growth[r]) + '% vs the same days last month').test(s.target)),
     { shown: s.growth, team: truth.growth, own: truth.ownGrowth });
-  const bTxt = b => b.pct != null ? `${amt(b.achieved)} KD of ${amt(b.goal)} KD` + (Math.round(b.net * 100) !== Math.round(b.achieved * 100) ? ` · sold in all ${amt(b.net)} KD` : '') : null;
+  const bTxt = b => b.pct != null ? `${amt(b.achieved)} KD of ${amt(b.goal)} KD` + (Math.round(b.net * 1000) !== Math.round(b.achieved * 1000) ? ` · sold in all ${amt(b.net)} KD` : '') : null;
   check('Team: the brand rows = execDashboard.byBrand — the percentage over what the people with that brand\'s target sold of it ÷ their targets (achieved of goal)',
     truth.brands.length >= 3 && s.brands.length === truth.brands.length && truth.brands.every((b, i) => s.brands[i].brand === b.brand && s.brands[i].pct === b.pct && s.brands[i].s === bTxt(b)),
     { shown: s.brands, dashboard: truth.brands });
@@ -269,7 +269,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
     targets['Dr. Ghaith'] = JSON.parse(keep); renderToday(); await msWhenReady();
     return { rows, how, D: D.byBrand.rows.filter(b => b.net || b.target).slice(0, 5).map(b => ({ brand: b.brand, pct: b.pct, achieved: b.achieved, goal: b.goal, net: b.net })) };
   })) || { rows: [], D: [], how: '' };
-  const bxSold = bx.D.filter(b => Math.round(b.net * 100) !== Math.round(b.achieved * 100));
+  const bxSold = bx.D.filter(b => Math.round(b.net * 1000) !== Math.round(b.achieved * 1000));
   check('A brand Dr. Ghaith sells with no target of his: its row is what the people with its target sold ÷ their targets, and what everyone sold is said beside it ("sold in all") — as execDashboard.byBrand',
     bx.D.length >= 3 && bxSold.length >= 1 && bx.rows.length === bx.D.length && bx.D.every((b, i) => bx.rows[i].brand === b.brand && bx.rows[i].pct === b.pct && bx.rows[i].s === bTxt(b))
       && bxSold.every(b => b.pct === Math.round(b.achieved / b.goal * 100) && b.pct !== Math.round(b.net / b.goal * 100) || b.achieved / b.goal === b.net / b.goal),
@@ -336,7 +336,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
   await boot(M, 'rep', 390, 844);
   const rep = await shown();
   const rTruth = await ev(() => {
-    const card = kpiCards(['Mariam'], 'month')[0], others = ['Renova', 'Dr. Ghaith'].map(r => bestMonthRevenue(r).amount.toFixed(2));
+    const card = kpiCards(['Mariam'], 'month')[0], others = ['Renova', 'Dr. Ghaith'].map(r => bestMonthRevenue(r).amount.toFixed(3));
     return { amount: bestMonthRevenue('Mariam').amount, kpi: card.total, others, tt: teamTargetNow() };
   });
   check('Rep: her sales = bestMonthRevenue(her); the same figures the supervisor sees on her screen', rep.sales === rTruth.amount && rep.sales === mSup.sales && rep.achievement === mSup.achievement && rep.remaining === mSup.remaining && rep.perday === mSup.perday && rep.forecast === mSup.forecast,
@@ -346,7 +346,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
     { rep: [rep.perdayVisits, rep.weekVisits, rep.doctors, rep.accounts], sup: [mSup.perdayVisits, mSup.weekVisits, mSup.doctors, mSup.accounts] });
   const kpiRow = await ev(() => { const r = document.querySelector('#msRows [data-row="kpi"]'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
   check('Rep: the KPI score out of 100 = kpiScorecard (the phone\'s one-tap row)', new RegExp('Performance score \\(KPI\\) ' + rTruth.kpi + ' of 100').test(kpiRow), { kpiRow, kpi: rTruth.kpi });
-  const leak = t => ['Renova', 'Ghaith', 'رانوفا', 'غيث', 'Team', 'الفريق'].filter(n => t.includes(n)).concat(rTruth.others.filter(x => t.includes(x) || t.includes(amt(+x)))).concat(t.includes(rTruth.tt.goal.toFixed(2)) || t.includes(rTruth.tt.ach.toFixed(2)) || t.includes(amt(rTruth.tt.goal)) || t.includes(amt(rTruth.tt.ach)) ? ['team total'] : []);
+  const leak = t => ['Renova', 'Ghaith', 'رانوفا', 'غيث', 'Team', 'الفريق'].filter(n => t.includes(n)).concat(rTruth.others.filter(x => t.includes(x) || t.includes(amt(+x)))).concat(t.includes(rTruth.tt.goal.toFixed(3)) || t.includes(rTruth.tt.ach.toFixed(3)) || t.includes(amt(rTruth.tt.goal)) || t.includes(amt(rTruth.tt.ach)) ? ['team total'] : []);
   check('Rep (English): only her own — no other person\'s name or figure, no team total, no leaderboard — in what shows and in the hidden parts', leak(rep.view).length === 0 && leak(rep.html).length === 0 && rep.people.length === 0 && /ms-vperson/.test(rep.grid), { shown: leak(rep.view), html: leak(rep.html) });
   await act(() => msOpenPerson('Renova')); await ready();
   const still = await shown();
@@ -385,8 +385,8 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
   }
   check('Rep: no horizontal page scroll at 360, 390, 768, 1024, 1280 and 1440 px', over2.length === 0, over2);
   check('Rep: no figure spills out of its box at any of those widths', spill2.length === 0, spill2.slice(0, 3));
-  check('Rep (English, phone): her target card and figures in the picture\'s words — achieved over the target, remaining, N Work Days Left, the amount a day (whole KWD of the same figures), the forecast % with its amount and "estimate"',
-    wrap2.length === 0 && rep.remaining != null && new RegExp(whole(rep.ofTarget) + ' KWD ' + whole(rep.sales) + ' ' + whole(rep.remaining) + ' KWD Remaining \\d+ Work Days? Left ' + whole(rep.perday) + ' KWD / Day').test(rep.view)
+  check('Rep (English, phone): her target card and figures in the picture\'s words — achieved over the target, remaining, N Work Days Left, the amount a day (to the fils), the forecast % with its amount and "estimate"',
+    wrap2.length === 0 && rep.remaining != null && new RegExp(whole(rep.ofTarget) + ' KWD ' + amtRe(rep.sales) + ' ' + amtRe(rep.remaining) + ' KWD Remaining \\d+ Work Days? Left ' + amtRe(rep.perday) + ' KWD / Day').test(rep.view)
       && /Forecast \d+% ≈ [\d,]+ KWD estimate/.test(rep.view), { wrap2: wrap2.slice(0, 3), card: (rep.view.match(/Remaining[^]{0,160}/) || [''])[0] });
 
   // ======================= Arabic: right to left, no English left =======================
@@ -441,7 +441,7 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
   const nm = await shown();
   const nmT = await ev(() => {
     const d = digestData(), D = UMCore.execDashboard(d, { rep: 'all', reps: REPS.slice() }), bm = r => bestMonthRevenue(r);
-    return { renova: bm('Renova'), sum: Math.round((bm('Mariam').amount + bm('Dr. Ghaith').amount) * 100) / 100, tt: teamTargetNow(),
+    return { renova: bm('Renova'), sum: Math.round((bm('Mariam').amount + bm('Dr. Ghaith').amount) * 1000) / 1000, tt: teamTargetNow(),
       D: { sales: D.sales.amount, missing: D.sales.missing, pct: D.achievement.pct, notMeasured: D.achievement.notMeasured, target: D.achievement.target, achieved: D.achievement.achieved,
         remaining: D.remaining, perDay: D.perDay.amount, forecast: D.forecast.amount, people: D.forecast.people } };
   });
@@ -452,9 +452,9 @@ const { G, M, R, LINES, seed } = require('./fixtures/main-screen-data.js');
     { shown: [nm.sales, nm.achievement, nm.remaining, nm.perday, nm.forecast], truth: nmT });
   check('… the sales card adds up on its own: "of" the target its percentage divides (the people with a sales figure, not the team\'s 21000), remaining = that target − the figure',
     nm.ofTarget === nmT.D.target && nmT.D.target === 13000 && nmT.tt.goal === 21000 && /Target of the people with a sales figure 13,000 KWD/.test(nm.view) && !/Monthly Target/.test(nm.view)
-      && nmT.D.remaining === Math.round((nmT.D.target - nmT.D.achieved) * 100) / 100 && nmT.D.achieved === nm.sales, { ofTarget: nm.ofTarget, D: nmT.D, tt: nmT.tt });
+      && nmT.D.remaining === Math.round((nmT.D.target - nmT.D.achieved) * 1000) / 1000 && nmT.D.achieved === nm.sales, { ofTarget: nm.ofTarget, D: nmT.D, tt: nmT.tt });
   check('… her row on the target card keeps the Today card\'s words (no figure yet, and why); the Team line stays teamTargetNow, as on every other screen',
-    /Renova 0% 0\.00 KD of 8,000\.00 KD · no figure yet/.test(nm.target) && /no invoice of this rep in the ERP files uploaded/.test(nm.target) && new RegExp('Team ' + nmT.tt.pct + '%').test(nm.target),
+    /Renova 0% 0\.000 KD of 8,000\.000 KD · no figure yet/.test(nm.target) && /no invoice of this rep in the ERP files uploaded/.test(nm.target) && new RegExp('Team ' + nmT.tt.pct + '%').test(nm.target),
     nm.target.slice(0, 700));
   await act(() => msOpenPerson('Renova')); await ready();
   const nmR = await shown();

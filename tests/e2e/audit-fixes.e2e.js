@@ -355,7 +355,7 @@ const SEP_OFFSET = new Date('2026-09-21T10:00:00').getTime() - Date.now();
     const b = reportRangeBounds(); const len = daysBetween(b.from, b.to)+1; const buckets = Math.min(len, 6);
     const day = (s,n)=>{ const x=new Date(s+'T00:00:00'); x.setDate(x.getDate()+n); return UMCore.localDateStr(x); };
     let sum = 0; for(let i=0;i<buckets;i++){ sum += UMCore.filterVisitsByRange(rv, day(b.from, Math.floor(i*len/buckets)), day(b.from, Math.floor((i+1)*len/buckets)-1)).reduce((a,v)=>a+(v.orderTotal||0),0); }
-    return { kpi: Math.round(kpi*100)/100, sum: Math.round(sum*100)/100, hasSvg: !!svg };
+    return { kpi: Math.round(kpi* 1000) / 1000, sum: Math.round(sum* 1000) / 1000, hasSvg: !!svg };
   });
   check('RE-2: the sales-trend buckets partition the window (sum = KPI sales)', re2.hasSvg && Math.abs(re2.kpi - re2.sum) < 0.01 && re2.kpi > 0, re2);
   // RE-3: a rep sees only her own bar

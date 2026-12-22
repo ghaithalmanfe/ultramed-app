@@ -144,7 +144,7 @@ function erpRevenueForRange(from, to, repFilter){
     if(!erpRowCountsAsSales(r)) return;
     sum += r.net;
   }));
-  return Math.round(sum * 100) / 100;
+  return Math.round(sum * 1000) / 1000;
 }
 // Month-to-date sales per rep from the uploaded reports, with each rep's
 // as-of date (latest invoice her uploads cover) so pace math stays fair.
@@ -159,7 +159,7 @@ function erpBrandMtd(rep){ const today = todayStr(); return erpBrandRange(rep, t
 // reconciled report — whenever one covers the current month it is
 // authoritative, even over more recent raw sales-detail invoices (which may
 // include rows the DSR excludes). Sales files only fill in when no
-// current-month DSR exists; app-logged orders are the last resort.
+// current-month DSR exists; app-logged orders never do.
 function bestMonthRevenue(rep, mtd){ return UMCore.monthAchievement(rep, digestData(), mtd); } // mtd: the month's lines of everyone, worked out once by the caller from the same data (UMCore.erpMtd)
 // ---- Team total against target ----
 // The SAME official figure as the per-rep lines (bestMonthRevenue), summed:
@@ -173,7 +173,7 @@ function teamTargetTotal(items){
   const goal = rows.reduce((s, x) => s + x.goal, 0);
   const ach = rows.reduce((s, x) => s + (x.ach || 0), 0);
   const asOf = rows.reduce((m, x) => x.asOf && (!m || x.asOf > m) ? x.asOf : m, null);
-  return { n: rows.length, goal: Math.round(goal * 100) / 100, ach: Math.round(ach * 100) / 100,
+  return { n: rows.length, goal: Math.round(goal * 1000) / 1000, ach: Math.round(ach * 1000) / 1000,
     pct: goal > 0 ? Math.round(ach / goal * 100) : null, any: rows.some(x => x.ach != null), asOf };
 }
 // A monthly target that was uploaded/set for an EARLIER month: the figure
@@ -362,7 +362,7 @@ function monthCloseData(m){
       asOf: achieved != null ? (a0 => a0.basis === 'erp' ? a0.asOf : null)(UMCore.monthAchievement(rep, d0, mtd0)) : null,
       target: t && t.revenue > 0 ? t.revenue : null,
       pct: (t && t.revenue > 0 && achieved != null) ? Math.round(achieved / t.revenue * 100) : null,
-      fieldVisits: mv.filter(UMCore.isFieldVisit).length,
+      fieldVisits: UMCore.fieldVisitsOf(visits.filter(v => v && (v.date||'').slice(0,7) === m), rep).length,
       calls: mv.filter(v => v.callOnly).length,
       orders: mv.filter(v => v.orderTaken).length };
   });
@@ -378,7 +378,7 @@ function renderMonthClose(m){
     return `<div style="margin-top:6px; overflow-x:auto;"><table style="width:100%; font-size:11.5px; border-collapse:collapse;">
       <tr style="color:var(--muted);"><td style="padding:2px 4px;">Brand</td><td style="text-align:start;">Target (DSR)</td><td style="text-align:start;">Achieved (ERP)</td><td style="text-align:start;">%</td></tr>
       ${names.map(n=>{
-        const tv = bt[n]||0, av = Math.round((ab[UMCore.normBrand(n)] || 0) * 100) / 100;
+        const tv = bt[n]||0, av = Math.round((ab[UMCore.normBrand(n)] || 0) * 1000) / 1000;
         const p = tv>0 ? Math.round(av/tv*100) : null, P = tv>0 ? paceFor(av, tv, r.asOf, m) : null;   // the one pace rule, to the day her figure runs to
         return `<tr style="border-top:1px dashed var(--line);"><td style="padding:2px 4px;">${esc(n)}</td>
           <td style="text-align:start;">${tv?money(tv):'—'}</td><td style="text-align:start;">${av?money(av):'—'}</td>
@@ -920,11 +920,11 @@ function erpFileAudit(p){
   // or salesman named "constructor" or "__proto__" is a key like any other
   const t = { rows: rows.length, net: 0, inv: Object.create(null), ret: Object.create(null), retVal: 0 };
   rows.forEach(r=>{ t.net += r.net; (r.type==='return'?t.ret:t.inv)[r.doc]=1; if(isExchangeLine(r)) t.exchVal=(t.exchVal||0)+UMCore.returnValue(r); else t.retVal += UMCore.returnValue(r); });
-  t.net = Math.round(t.net*100)/100; t.retVal = Math.round(t.retVal*100)/100;
+  t.net = Math.round(t.net*1000)/1000; t.retVal = Math.round(t.retVal*1000)/1000;
   // 2) salesman -> rep
   const bySales = Object.create(null);
   rows.forEach(r=>{ const k=(r.salesman||'—').trim()||'—'; const a=bySales[k]||(bySales[k]={name:k, rep:repMap[k]||null, rows:0, net:0}); a.rows++; a.net+=r.net; });
-  const salesmen = Object.values(bySales).map(a=>({...a, net:Math.round(a.net*100)/100})).sort((a,b)=>b.net-a.net);
+  const salesmen = Object.values(bySales).map(a=>({...a, net:Math.round(a.net*1000)/1000})).sort((a,b)=>b.net-a.net);
   // 3) customer -> classification
   const byCust = Object.create(null);
   const match = erpMatchFn();
@@ -949,7 +949,7 @@ function erpFileAudit(p){
       else { clinicName=c.name; kind='clinic'; label='✅ <span dir="auto">'+esc(clinicName)+'</span>'+(m.method==='fuzzy'?' <span style="color:var(--muted);">(approximate)</span>':m.method==='map'?' <span style="color:var(--muted);">(linked by hand)</span>':'')+closedTag(c.id); }
     }
     else { kind='none'; label='⚠️ Not matched'; }
-    return {name:a.name, rep:a.rep, invoices:a.docs.size, net:Math.round(a.net*100)/100, kind, label, method:m.method};
+    return {name:a.name, rep:a.rep, invoices:a.docs.size, net:Math.round(a.net*1000)/1000, kind, label, method:m.method};
   }).sort((a,b)=>b.net-a.net);
   const counts = customers.reduce((c,x)=>{ c[x.kind]=(c[x.kind]||0)+1; return c; },{});
   return { rows, totals:t, salesmen, customers, counts };
@@ -981,7 +981,7 @@ function erpAuditSection(p){
     <div class="report-line"><span>Lines in the file</span><span class="v">${T.rows}</span></div>
     <div class="report-line"><span>Invoices · returns</span><span class="v">${Object.keys(T.inv).length} · ${Object.keys(T.ret).length}</span></div>
     <div class="report-line"><span>Net of the whole file</span><span class="v">${money(T.net)}</span></div>
-    ${T.retVal>0.005?`<div class="report-line"><span>Value of the returns</span><span class="v" style="color:var(--coral-ink);">${money(T.retVal)}</span></div>`:''}
+    ${T.retVal>0.0005?`<div class="report-line"><span>Value of the returns</span><span class="v" style="color:var(--coral-ink);">${money(T.retVal)}</span></div>`:''}
     <div class="report-line"><span>How the customers are classified</span><span class="v" style="font-size:12px;">✅ ${c.clinic||0} · 🌐 ${c.channel||0} · ⛔ ${c.ignored||0} · ⚠️ ${(c.none||0)+(c.ambiguous||0)+(c.gone||0)}</span></div>
   </div>
   ${needAttn.length?`<div class="nudge" style="margin-bottom:10px; border-color:#FF9500;">⚠️ ${needAttn.length} customers need a link by hand (in yellow below) — their sales count for no clinic until you link them.</div>`:'<div class="nudge" style="margin-bottom:10px;">✅ Every customer is classified — nothing pending.</div>'}
@@ -1027,13 +1027,13 @@ function openErpRecon(id){
       ${kdRow('— from clinics/customers', money(r.erp.clinicNet))}
       ${kdRow('— from online/channels', money(r.erp.channelNet))}
       ${kdRow('Invoices', r.erp.invoices)}
-      ${r.erp.returns>0.005?kdRow('Returned value', money(r.erp.returns), 'var(--coral)'):''}
+      ${r.erp.returns>0.0005?kdRow('Returned value', money(r.erp.returns), 'var(--coral)'):''}
       ${(()=>{ const pr = priorFor(r.rep); if(!pr.length) return '';
         const val = pr.reduce((a,rw)=>a+UMCore.returnValue(rw),0);
         const docs = [...new Set(pr.map(rw=>rw.doc+' → '+rw.ref+' ('+(rw.originKnown?fmtDate(rw.date):'before this month')+')'))].join(', ');
         return kdRow(erpReturnPolicy()==='origin' ? "Returns of earlier invoices — counted in their own month" : "Returns of earlier invoices — deducted here (ERP policy)", money(val), 'var(--gold-ink)')
           + `<div style="font-size:11.5px; color:var(--muted); margin:-4px 0 6px;">${esc(docs)}</div>`; })()}
-      ${r.erp.exchanged>0.005?kdRow('🔁 Exchanged (not a return)', money(r.erp.exchanged), 'var(--gold-ink)'):''}
+      ${r.erp.exchanged>0.0005?kdRow('🔁 Exchanged (not a return)', money(r.erp.exchanged), 'var(--gold-ink)'):''}
       ${kdRow('Visits logged (deduped)', r.app.visits)}
       ${kdRow('Orders logged in app', r.app.orders + ' (' + money(r.app.logged) + ')')}
       ${kdRow('Visit→invoice linkage', r.linkagePct + '%', r.linkagePct>=50?'var(--sage)':'#FF9500')}
@@ -1097,7 +1097,7 @@ function openErpRecon(id){
             ${hasOfficial?'<th style="text-align:end; padding:4px 6px; color:var(--muted);">DSR MTD</th>':''}
             <th style="text-align:end; padding:4px 6px; color:var(--muted);">Ach.</th></tr>
           ${items.map(([brand, tgt])=>{
-            const act = Math.round((actual[UMCore.normBrand(brand)]||0)*100)/100;
+            const act = Math.round((actual[UMCore.normBrand(brand)]||0)*1000)/1000;
             const official = ab[brand];
             const achBase = hasOfficial && official != null ? official : act;
             const pct = Math.round(achBase/tgt*100);
@@ -1130,7 +1130,7 @@ function openErpRecon(id){
     ${(r.app.unknownClinic||r.app.zeroOrders)?`<div class="card">
       <div style="font-weight:700; font-size:13px; margin-bottom:6px;">🧹 Logging quality</div>
       ${r.app.unknownClinic?kdRow('Visits without a picked clinic', r.app.unknownClinic, '#FF9500'):''}
-      ${r.app.zeroOrders?kdRow('Orders saved with 0.00 value', r.app.zeroOrders, '#FF9500'):''}
+      ${r.app.zeroOrders?kdRow('Orders saved with no value', r.app.zeroOrders, '#FF9500'):''}
     </div>`:''}`;
   };
   showModal(`
@@ -1799,7 +1799,7 @@ function elRenderMoves(){
       if(!_el.nowAch || _el.nowAch.key !== nowKey){ const v = {}, mtd0 = erpMtdMap(); withGoal.forEach(r => { v[r] = bestMonthRevenue(r, mtd0).amount; }); _el.nowAch = { key: nowKey, v }; } // unchanged while the name is typed
       const now = _el.nowAch.v, aft = {}, mtd1 = UMCore.erpMtd(d1); withGoal.forEach(r => { aft[r] = UMCore.monthAchievement(r, d1, mtd1).amount; }); // (each person's month from one pass of the draft's lines)
       const pct = (a, g) => `<span dir="ltr">${Math.round(a / g * 100)}%</span>`;
-      const lines = withGoal.filter(r => Math.abs(now[r] - aft[r]) >= 0.005).map(r => `<div class="el-today" data-rep="${esc(r)}" style="font-size:12.5px; padding:2px 0;">${elWho(r)}: <span>now</span> ${pct(now[r], targets[r].revenue)} · <span>after saving</span> ${pct(aft[r], targets[r].revenue)}</div>`);
+      const lines = withGoal.filter(r => Math.abs(now[r] - aft[r]) >=0.0005).map(r => `<div class="el-today" data-rep="${esc(r)}" style="font-size:12.5px; padding:2px 0;">${elWho(r)}: <span>now</span> ${pct(now[r], targets[r].revenue)} · <span>after saving</span> ${pct(aft[r], targets[r].revenue)}</div>`);
       const t0 = teamTargetTotal(withGoal.map(r => ({ goal: targets[r].revenue, ach: now[r] }))), t1 = teamTargetTotal(withGoal.map(r => ({ goal: targets[r].revenue, ach: aft[r] })));
       if(lines.length && t0.pct != null && t0.n > 1 && (t0.pct !== t1.pct || t0.ach !== t1.ach)) lines.push(`<div class="el-today" data-rep="@team" style="font-size:12.5px; padding:2px 0;"><b><span>Team</span></b>: <span>now</span> <span dir="ltr">${t0.pct}%</span> · <span>after saving</span> <span dir="ltr">${t1.pct}%</span></div>`);
       if(lines.length) today = `<div style="margin-top:8px; padding-top:6px; border-top:1px dashed var(--line);"><div style="font-size:11.5px; color:var(--muted); font-weight:700;"><span>This month on the Today card</span></div>${lines.join('')}</div>`;

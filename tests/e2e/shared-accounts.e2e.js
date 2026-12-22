@@ -88,7 +88,7 @@ const G = 'Dr. Ghaith', M = 'Mariam';
   a = await ach();
   check('after: his October = 12 + 9.25 + 100 = 121.25; Mariam keeps her own 30 + 50', a.g === 121.25 && a.m === 80, a);
   const txt = await card();
-  check('Today card shows his 121.25 of 9,400.00', /Dr\. Ghaith 1% 121\.25 KD of 9,400\.00 KD/.test(txt), txt.slice(0, 400));
+  check('Today card shows his 121.25 of 9,400.00', /Dr\. Ghaith 1% 121\.250 KD of 9,400\.000 KD/.test(txt), txt.slice(0, 400));
   const saved = JSON.parse(cloud.clinics).filter(x => ['dfc','moh'].includes(x.id)).map(x => [x.id, x.rep, x.shared || false]);
   check('both changes saved to the cloud', JSON.stringify(saved) === JSON.stringify([['dfc', G, false], ['moh', M, true]]), saved);
   // September never moves: the 40 at DFC on 20 Sep is still Mariam's
@@ -126,10 +126,10 @@ const G = 'Dr. Ghaith', M = 'Mariam';
   a = await ach();
   check('Mariam\'s 60 at DFC (his clinic) counts for him', a.g === 181.25, a);
   const note = await card();
-  check('Today card warns: Mariam invoiced at his clinic, counted for the owner', /Invoices on another rep's clinic this month/.test(note) && /Mariam invoiced at Dr\. Faris Al Sample Dental Center - Sharq · 1 × · 60\.00 KD · counted for the clinic owner: Dr\. Ghaith/.test(note), note.slice(-300));
+  check('Today card warns: Mariam invoiced at his clinic, counted for the owner', /Invoices on another rep's clinic this month/.test(note) && /Mariam invoiced at Dr\. Faris Al Sample Dental Center - Sharq · 1 × · 60\.000 KD · counted for the clinic owner: Dr\. Ghaith/.test(note), note.slice(-300));
   const det = await page.evaluate(() => { const d = document.querySelector('#targetCard details'); if(!d) return ''; d.querySelector('summary').click(); return d.innerText.replace(/\s+/g, ' '); });
   const view = await page.evaluate(() => activeView);
-  check('tapping the line opens its invoices: number, date, amount and product', /SINV9101 · Oct 3 · 60\.00 KD/.test(det) && /Test product · Intensiv · 1 × · 60\.00 KD/.test(det) && view === 'today', { det, view });
+  check('tapping the line opens its invoices: number, date, amount and product', /SINV9101 · Oct 3 · 60\.000 KD/.test(det) && /Test product · Intensiv · 1 × · 60\.000 KD/.test(det) && view === 'today', { det, view });
   // an older cached core.js (no invoice details) must not blank the Today screen
   const stale = await page.evaluate(() => { const real = UMCore.crossInvoices; UMCore.crossInvoices = d => real(d).map(x => { const { details, ...rest } = x; return rest; });
     let threw = null; try{ renderToday(); }catch(e){ threw = e.message; } const t = document.getElementById('targetCard').innerText; UMCore.crossInvoices = real; return { threw, card: /October target/.test(t), note: /another rep/.test(t) }; });

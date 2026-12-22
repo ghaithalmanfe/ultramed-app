@@ -557,7 +557,7 @@ function expectFor(who){
   const own = due.filter(c => c.rep === who);
   const others = FIX.data.clinics.filter(c => c.rep !== who && c.cls !== 'Closed' && c.nextFollowUp && c.nextFollowUp <= today).map(c => c.name)
     .filter(n => !FIX.data.clinics.some(c => c.rep === who && (c.name.indexOf(n) >= 0 || n.indexOf(c.name) >= 0)));
-  const raw = Math.round(core.monthAchievement(who, FIX.data).amount * 100) / 100, amount = core.money(raw);
+  const raw = Math.round(core.monthAchievement(who, FIX.data).amount * 1000) / 1000, amount = core.money(raw);
   return { who, role, greet: SHORT(who), dueMarker: own.length ? own[0].name : null, dueCount: due.length, notMine: role === 'rep' ? others.slice(0, 12) : [], amount, raw }; // the greeting names her in either language ("Good morning, Mariam" / "صباح الخير، Mariam")
 }
 

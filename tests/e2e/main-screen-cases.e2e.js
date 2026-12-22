@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
 const results = []; let failed = 0;
 function check(name, ok, info){ results.push((ok ? '✅' : '❌') + ' ' + name + (info !== undefined ? '  → ' + JSON.stringify(info) : '')); if(!ok) failed++; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const r2 = n => Math.round(n * 100) / 100;
+const r2 = n => Math.round(n * 1000) / 1000;
 const num = (s, re) => { const x = String(s).match(re); return x ? Number(x[1].replace(/,/g, '')) : null; };   // an amount is read grouped ("1,318.42")
 // a % beside a pace word as the one pace rule writes it (UMCore.paceOf, the owner's decision of 17 Nov): cut to a whole
 // percent on its word's side — never rounded up across 90 % or 100 % (until then the forecast's % was rounded)
@@ -138,7 +138,7 @@ const paceCut = r => { const p = Math.floor(r * 100 + 1e-9); return r < 0.9 - 1e
   chart = await txt('#msDaily');
   const rw = await txt('#msWork');
   check('… her screen never says "No sales figure for September 2026" (September holds her); it says this month has none', !/No sales figure for September 2026/.test(chart) && /No sales figure for this month yet, so nothing to compare/.test(chart), chart.slice(-220));
-  check('… and never "Sales this week (ERP-verified): 0.00 KD": the week has no invoiced figure of hers, said in words', !/Sales this week \(ERP-verified\): 0\.00 KD/.test(rw) && /no invoiced sales figure/.test(rw), rw.slice(-200));
+  check('… and never "Sales this week (ERP-verified): 0.000 KD": the week has no invoiced figure of hers, said in words', !/Sales this week \(ERP-verified\): 0\.000 KD/.test(rw) && /no invoiced sales figure/.test(rw), rw.slice(-200));
 
   // ======================= someone sells with no target (Dr. Ghaith) =======================
   seed(cloud); setTargets(cloud, t => { delete t[G]; });
@@ -189,7 +189,7 @@ const paceCut = r => { const p = Math.floor(r * 100 + 1e-9); return r < 0.9 - 1e
   seed(cloud, { jointRenovaMariam: true });
   await boot(M, 'rep', 390, 844);
   const w6 = week(await txt('#heroCard')), m6 = await dash({ rep: M, reps: [M] });
-  const led6 = await ev(() => { const wk = UMCore.getWeekDates(todayStr())[0]; const o = visits.filter(v => v.date >= wk && v.orderTaken && v.rep === 'Mariam'); return { n: o.length, value: Math.round(o.reduce((s, v) => s + v.orderTotal, 0) * 100) / 100 }; });
+  const led6 = await ev(() => { const wk = UMCore.getWeekDates(todayStr())[0]; const o = visits.filter(v => v.date >= wk && v.orderTaken && v.rep === 'Mariam'); return { n: o.length, value: Math.round(o.reduce((s, v) => s + v.orderTotal, 0) * 1000) / 1000 }; });
   check('Mariam\'s phone, a joint visit Renova led took a 777 KD order: her week counts only the orders she logged (count and value), never Renova\'s', w6.orders === led6.n && w6.value === led6.value && w6.orders <= m6.orders.count, { week: w6, led: led6, month: m6.orders });
 
   // ======================= a person's first month (the files before October hold no line of Renova's) =======================
@@ -226,7 +226,7 @@ const paceCut = r => { const p = Math.floor(r * 100 + 1e-9); return r < 0.9 - 1e
   check('One word per pace state: the sales card\'s pill and the Team line say the same word for the same figures', !!pill && tl.includes('· ' + pill + ' ·'), { pill, team: tl });
   const custInfo = await act(() => { const b = document.querySelector('#msCust .ms-i'); if(!b) return 'no ⓘ'; b.click(); const t = document.getElementById('modalInner').innerText.replace(/\s+/g, ' '); closeModal(); return t; });
   const ctot = await ev(() => { const D = UMCore.execDashboard(digestData(), { rep: 'all', reps: REPS.slice() }); const top = D.customers.accounts.filter(a => !a.channel && a.net > 0).slice(0, 5);
-    return { top: Math.round(top.reduce((s, a) => s + a.net, 0) * 100) / 100, total: D.customers.totals.total }; });
+    return { top: Math.round(top.reduce((s, a) => s + a.net, 0) * 1000) / 1000, total: D.customers.totals.total }; });
   check('The team\'s "Biggest customers this month" has its ⓘ: the source, and this view\'s numbers (the accounts shown against the month total)', /How it is calculated/.test(custInfo) && custInfo.includes(amt(ctot.top)) && custInfo.includes(amt(ctot.total)), { custInfo: String(custInfo).slice(0, 300), ctot });
   const tg7 = await act(async () => { openAdminPanel(); const el = document.getElementById('tgRev0'); if(!el) return null; el.value = '12000'; await saveTargets(); closeModal();
     await new Promise(r => setTimeout(r, 50)); await msWhenReady();
@@ -315,7 +315,7 @@ const paceCut = r => { const p = Math.floor(r * 100 + 1e-9); return r < 0.9 - 1e
       const notice = [...root.querySelectorAll('.ms-cx')];
       notice.forEach(e => e.remove());
       const html = root.innerHTML;
-      const plain = ['Renova', 'Dr. Ghaith'].map(r => bestMonthRevenue(r).amount.toFixed(2)).concat([teamTargetNow().goal.toFixed(2), teamTargetNow().ach.toFixed(2)]);
+      const plain = ['Renova', 'Dr. Ghaith'].map(r => bestMonthRevenue(r).amount.toFixed(3)).concat([teamTargetNow().goal.toFixed(3), teamTargetNow().ach.toFixed(3)]);
       // each figure as written plain and grouped ("1,318.42", the screens' form) — the harness's own grouping, not the app's
       const figs = plain.concat(plain.map(f => { const p = f.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return p.join('.'); }));
       const names = ['Renova', 'Ghaith', 'رانوفا', 'غيث'].filter(n => html.includes(n));

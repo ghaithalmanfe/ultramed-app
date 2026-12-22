@@ -1125,7 +1125,7 @@ function exportDoctorReportXlsx(clinicId, docId){
     ['Field visits', da.fieldVisits], ['Calls', da.calls], ['Last visit', da.lastVisit||'—'],
     ['Prescription pads (total)', da.handovers.prescription], ['Prescription pads (this month)', da.handovers.rxMonth],
     ['Samples', da.handovers.sample], ['Gifts', da.handovers.gift],
-    ['Clinic ERP sales this month (KD)', Math.round((clinicMtd.net||0)*100)/100],
+    ['Clinic ERP sales this month (KD)', Math.round((clinicMtd.net||0)*1000)/1000],
     ['Notes', d.notes||''],
     [''],
     ['— VISIT HISTORY —'],
@@ -1607,7 +1607,7 @@ function renderClinicAnalysis(){
     const ids = new Set(members.map(m2=>m2.id));
     const ofCard = members.length === 1 ? (vByC.get(members[0].id) || []) : visits.filter(v=>ids.has(v.clinicId)); // (a family's in the list's order, as before)
     const vs = ofCard.filter(v=>v.date>=mStart && v.date<=today);
-    const fieldN = vs.filter(v=>UMCore.isFieldVisit(v)).length;
+    const fieldN = UMCore.fieldVisitsOf(vs).length;
     const callsN = vs.filter(v=>v.callOnly).length;
     const lastAll = ofCard.slice().sort((a,b2)=>b2.date.localeCompare(a.date));
     const lastV = lastAll[0] || null;
@@ -1619,20 +1619,21 @@ function renderClinicAnalysis(){
     const opps = Object.keys(tgtB).map(b=>{
       const sold = actB[UMCore.normBrand(b)] || 0;
       return { brand: b, tgt: tgtB[b], sold, gap: Math.max(0, tgtB[b]-sold) };
-    }).filter(o=>o.gap>0.005).sort((a,b2)=>b2.gap-a.gap);
+    }).filter(o=>o.gap>0.0005).sort((a,b2)=>b2.gap-a.gap);
     const pct = tgt>0 ? Math.round(act/tgt*100) : 0;
     // Concrete units for the #1 gap: "≈ 3× Cordless Plus" right on the card — worked out for a card when it is drawn
     // (the cards are drawn in pages, v126 speed part 4: the same plan from the same lines)
-    cards.push({ id:c.id, label, cls:c.cls, members, tgt:Math.round(tgt*100)/100, act:Math.round(act*100)/100,
-      pct, gap: Math.round(Math.max(0,tgt-act)*100)/100, fieldN, callsN, lastV, notes, docs, contact, opps,
+    cards.push({ id:c.id, label, cls:c.cls, members, tgt:Math.round(tgt*1000)/1000, act:Math.round(act*1000)/1000,
+      pct, gap: Math.round(Math.max(0,tgt-act)*1000)/1000, fieldN, callsN, lastV, notes, docs, contact, opps,
       nextFollowUp: members.map(m2=>m2.nextFollowUp).filter(Boolean).sort()[0] || null });
   });
 
   const bm = officialRevenue(rep);
   const goal = t.revenue || Object.values(brandTargets).reduce((a,b2)=>a+b2,0);
-  const daysLeft = UMCore.workingDaysBetween(today, today.slice(0,7)+'-'+String(getMonthDates(today).length).padStart(2,'0'));
+  // the home card's count: the working days after the last day the sales files cover
+  const daysLeft = UMCore.targetPace(goal, bm.amount || 0, today, bm.asOf || today).daysLeft;
   const shown = cards.filter(cd=>!q || cd.label.toLowerCase().includes(q)).sort((a,b2)=>b2.gap-a.gap);
-  const covered = cards.filter(cd=>cd.act>0.005).length;
+  const covered = cards.filter(cd=>cd.act>0.0005).length;
 
   body.innerHTML = `
     <div class="card ca-sum" style="margin-bottom:12px;">
@@ -1718,7 +1719,7 @@ function openClinicAllocDetail(clinicId){
   // list (e.g. Maintenance) get their own rows too — full product coverage.
   const targetedNorms = new Set(Object.keys(tgtB).map(b=>UMCore.normBrand(b)));
   const extras = Object.keys(actB)
-    .filter(n=>!targetedNorms.has(n) && actB[n] > 0.005)
+    .filter(n=>!targetedNorms.has(n) && actB[n] >0.0005)
     .map(n=>({b:(rawNames[n]||n), tgt:0, sold:actB[n], gap:0}))
     .sort((a,b2)=>b2.sold-a.sold);
   showModal(`
@@ -1727,7 +1728,7 @@ function openClinicAllocDetail(clinicId){
     <div class="card" style="padding:10px 12px;">
       ${rows.map(r=>{
         let unitLine = '';
-        if(r.gap > 0.005){
+        if(r.gap >0.0005){
           const clinicRows = []; members.forEach(m2=>{ (rowsIdx.by[m2.id]||[]).forEach(rr=>clinicRows.push(rr)); });
           const up = UMCore.unitSellPlan({brand: r.b, gap: r.gap, clinicRows, allRows, products});
           if(up.length) unitLine = `<div style="padding:4px 0 8px;">
@@ -1740,8 +1741,8 @@ function openClinicAllocDetail(clinicId){
             <div style="font-size:11px; color:var(--muted); text-align:start;">= ${money(up.reduce((s2,x)=>s2+x.amount,0))}</div>
           </div>`;
         }
-        return `<div class="spec-row" style="${r.gap>0.005?'border-bottom:none;':''}"><span class="k">${esc(r.b)}</span>
-        <span class="v">${money(r.sold)} / ${money(r.tgt)} ${r.gap>0.005?`<span style="color:var(--coral-ink); font-size:11px;">▲ ${money(r.gap)}</span>`:'<span style="color:var(--sage-ink); font-size:11px;">✓</span>'}</span></div>${unitLine}`;
+        return `<div class="spec-row" style="${r.gap>0.0005?'border-bottom:none;':''}"><span class="k">${esc(r.b)}</span>
+        <span class="v">${money(r.sold)} / ${money(r.tgt)} ${r.gap>0.0005?`<span style="color:var(--coral-ink); font-size:11px;">▲ ${money(r.gap)}</span>`:'<span style="color:var(--sage-ink); font-size:11px;">✓</span>'}</span></div>${unitLine}`;
       }).join('')}
     </div>
     <div style="color:var(--muted); font-size:11px; margin-top:6px;">📦 = the exact units to sell to close that brand's gap · prices are this month's real average invoice prices · 🔁 = a product this clinic already re-orders.</div>
@@ -2120,12 +2121,11 @@ function erpWindowStats(from, to, repFilter){
     const m = match(r.customer);
     if(m.clinicId) byClinic[m.clinicId] = (byClinic[m.clinicId]||0) + r.net;
   }));
-  Object.keys(byClinic).forEach(k => byClinic[k] = Math.round(byClinic[k]*100)/100);
-  return { byClinic, invoices: Object.keys(docs).length, net: Math.round(net*100)/100 };
+  Object.keys(byClinic).forEach(k => byClinic[k] = Math.round(byClinic[k]*1000)/1000);
+  return { byClinic, invoices: Object.keys(docs).length, net: Math.round(net*1000)/1000 };
 }
 function renderCoverageBoard(){
-  const d = new Date(); d.setDate(d.getDate() - covDays);
-  const from = UMCore.localDateStr(d), to = todayStr();
+  const { from, to } = UMCore.periodBounds(covDays, todayStr());
   const cov = UMCore.clinicCoverage({ from, to, today: to, repFilter: covRep, visits, clinics, dayPlans });
   const ew = erpWindowStats(from, to, covRep);
   const covMtd = erpMtdMap(); // one pass of the month's lines for the coach and the targets it reads (v126 speed)
@@ -2186,12 +2186,12 @@ function renderCoverageBoard(){
     </div>`);
   showModal(`
     <h3 style="margin-top:0;" data-wide data-sections data-grid>${I('clipboard')} Coverage review</h3>
-    <div style="color:var(--muted); font-size:12.5px; margin-bottom:10px;">Everything done and still needed — last ${covDays} days${covRep!=='all'?' · '+esc(covRep):''}</div>
+    <div style="color:var(--muted); font-size:12.5px; margin-bottom:10px;">Everything done and still needed — ${covDays===30?'this month':covDays===90?'this quarter':'last 7 days'}${covRep!=='all'?' · '+esc(covRep):''}</div>
     ${repChips}
     <div class="chip-row" style="margin-bottom:12px;">
       <div class="chip small ${covDays===7?'on':''}" onclick="setCovDays(7)">7 days</div>
-      <div class="chip small ${covDays===30?'on':''}" onclick="setCovDays(30)">30 days</div>
-      <div class="chip small ${covDays===90?'on':''}" onclick="setCovDays(90)">90 days</div>
+      <div class="chip small ${covDays===30?'on':''}" onclick="setCovDays(30)">This month</div>
+      <div class="chip small ${covDays===90?'on':''}" onclick="setCovDays(90)">This quarter</div>
     </div>
     <div class="ins-grid cov-figs">
       ${tile(cov.stats.visitedCount + '/' + cov.stats.totalClinics, 'Clinics covered (' + cov.stats.coveragePct + '%)')}
@@ -2201,9 +2201,9 @@ function renderCoverageBoard(){
         : tile(cov.stats.orders, 'Orders logged')}
       ${ew
         ? tile(money(ew.net), 'Sales (ERP)')
-        : tile(money(cov.stats.revenue), 'Orders logged in the app')}
+        : tile('—', 'Sales — waiting for the ERP file')}
     </div>
-    ${ew && cov.stats.revenue ? `<div style="color:var(--muted); font-size:11.5px; margin:-6px 0 10px;">App-logged in this window: ${cov.stats.orders} order${cov.stats.orders===1?'':'s'} · ${money(cov.stats.revenue)}</div>` : ''}
+    ${cov.stats.revenue ? `<div style="color:var(--muted); font-size:11.5px; margin:-6px 0 10px;">App-logged in this window: ${cov.stats.orders} order${cov.stats.orders===1?'':'s'} · ${money(cov.stats.revenue)}</div>` : ''}
     ${coach.length?`<div class="section-title" style="margin-top:0;">🧭 Top advice right now</div>
       ${coach.map(i=>`<div class="card" style="padding:10px 14px; margin-bottom:6px; border-inline-start:4px solid ${i.level==='act'?'var(--coral)':'#FF9500'};">
         <div style="font-weight:700; font-size:13px;">${i.icon} ${esc(i.title)}</div>

@@ -293,8 +293,8 @@ function reseed(o = {}){
       try{ Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { copied = t; return Promise.resolve(); } } }); }catch(e){}
       copyVisitLog(); await new Promise(r => setTimeout(r, 50)); closeModal();
       return { sum, card, found, copied }; });
-    check('the visit log: "Prescription pads given 14" this month (7 + 3 + 4; the call never), the card shows who got what, a search finds the type, "copy as text" carries the lines',
-      /Prescription pads given\s*14\b/.test(vl.sum) && /Dr\. Huda Ali: Ortho care prescription ×5, Whitening prescription ×2/.test(vl.card) && vl.found === 2 && /Prescription pads: Dr\. Huda Ali: Ortho care prescription ×5, Whitening prescription ×2/.test(vl.copied || ''), vl);
+    check('the visit log: "Prescription pads given 10" this month (7 + 3; 20 September\'s 4 are last month\'s, the call never), the card shows who got what, a search finds the type, "copy as text" carries the lines',
+      /Prescription pads given\s*10\b/.test(vl.sum) && /Dr\. Huda Ali: Ortho care prescription ×5, Whitening prescription ×2/.test(vl.card) && vl.found === 2 && /Prescription pads: Dr\. Huda Ali: Ortho care prescription ×5, Whitening prescription ×2/.test(vl.copied || ''), vl);
     await form('m1', ['m1-d1'], false);
     const next = await ev(() => ({ no: document.getElementById('rxNo').classList.contains('on'), hidden: document.getElementById('rxBlocks').style.display === 'none', draft: JSON.stringify(rxDrafts.log) }));
     await page.locator('#rxYes').tap(); await sleep(50);

@@ -185,7 +185,7 @@ reseed();
   // Figures through the app's own code paths: the month (UMCore.monthAchievement — Today card, reports, e-mail),
   // the closed September (same function as of 30 Sep), this month per clinic (caMonthClinicSales).
   const figs = (id) => page.evaluate(id => { const d = digestData(), sep = Object.assign({}, d, { today: '2026-09-30' });
-    const cs = caMonthClinicSales(), kd = x => cs[x] ? Math.round(cs[x].net * 100) / 100 : 0;
+    const cs = caMonthClinicSales(), kd = x => cs[x] ? Math.round(cs[x].net * 1000) / 1000 : 0;
     return { g: UMCore.monthAchievement('Dr. Ghaith', d).amount, m: UMCore.monthAchievement('Mariam', d).amount,
       gSep: UMCore.monthAchievement('Dr. Ghaith', sep).amount, mSep: UMCore.monthAchievement('Mariam', sep).amount,
       al1: kd('al1'), al2: kd('al2'), al3: kd('al3'), m1: kd('m1'), id: id ? kd(id) : null,
@@ -309,7 +309,7 @@ reseed();
   const log = JSON.parse(cloud.erpMapLog || '[]');
   check('…the change is logged in erpMapLog (who, from, to)', log.length >= 1 && log[0].n === KH && log[0].f === 'al1' && log[0].t === newId && log[0].by === G && log[0].fc === 'Orion Dental Clinic - Salmiya', log[0]);
   const c1 = await ui('card', 'al1'), c2 = await ui('card', newId);
-  check('…the cards follow: Khairan gone from Salmiya, on the new branch with all its invoices (3 × · 155.50 KD)', c1.text != null && !c1.links.includes(KH) && c2.links.includes(KH) && /155\.50/.test(c2.text || ''), { c1, c2 });
+  check('…the cards follow: Khairan gone from Salmiya, on the new branch with all its invoices (3 × · 155.500 KD)', c1.text != null && !c1.links.includes(KH) && c2.links.includes(KH) && /155\.50/.test(c2.text || ''), { c1, c2 });
 
   // =============== 3) Undo, from the note pinned right after the save ===============
   // The branch made in that same step has nothing of its own yet (no visit, no doctor, no other account
@@ -638,7 +638,7 @@ reseed();
   check('[D6] a same-rep move where only the discount check changes in September: "The discount check changes in" — never that the sales change', cc.rows.includes('discount') && !cc.rows.includes('sales') && /discount check changes in/i.test(cc.text || '') && /September 2026/.test(cc.text || '') && !/Sales change/.test(cc.text || '') && !/Their sales/.test(cc.text || ''), cc);
   reseed({ split: SPLIT_RET }); await boot(); await ui('edit', KH); await ui('pick', 'm1'); pv = await ui('preview');
   const r9 = (pv.months || []).find(x => x[0] === '2026-09'), mvr = (pv.moves || []).find(x => x[0] === '2026-09');
-  check('[D6] a September invoice returned in the October file: under "What moves" September shows 60.00 — as the move does — and one line says the return counts in no month (−12.00 KD)',
+  check('[D6] a September invoice returned in the October file: under "What moves" September shows 60.00 — as the move does — and one line says the return counts in no month (−12.000 KD)',
     !!r9 && /60\.00/.test(r9[1]) && !!mvr && /60\.00/.test(mvr[1]) && /in no month/.test(pv.outside || '') && /12\.00/.test(pv.outside || ''), { months: pv.months, moves: pv.moves, outside: pv.outside });
   reseed({ split: SPLIT_SMILE }); await boot(); await ui('edit', SMILE); await ui('pick', '@new'); pv = await ui('preview');
   check('[D6] an Unrecognized account becomes a branch with its own name: no two first-invoice notes for it (the date does not change)', ((pv.text || '').match(/first invoice:/g) || []).length <= 1, pv.text);

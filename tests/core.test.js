@@ -5,20 +5,20 @@ const core = require('../www/js/core.js');
 // ---------- formatting / small helpers ----------
 
 describe('money', () => {
-  test('formats with 2 decimals and KD suffix', () => {
-    assert.equal(core.money(12.5), '12.50 KD');
-    assert.equal(core.money(0), '0.00 KD');
+  test('formats to the fils (3 decimals) and KD suffix', () => {
+    assert.equal(core.money(12.5), '12.500 KD');
+    assert.equal(core.money(0), '0.000 KD');
   });
   test('treats null/undefined as zero', () => {
-    assert.equal(core.money(null), '0.00 KD');
-    assert.equal(core.money(undefined), '0.00 KD');
+    assert.equal(core.money(null), '0.000 KD');
+    assert.equal(core.money(undefined), '0.000 KD');
   });
   test('groups thousands, keeps the digits to the fils', () => {
-    assert.equal(core.money(12989), '12,989.00 KD');
-    assert.equal(core.money(999.999), '1,000.00 KD');
-    assert.equal(core.money(-1234.5), '-1,234.50 KD');
-    assert.equal(core.money(1000000), '1,000,000.00 KD');
-    assert.equal(core.money(0.07), '0.07 KD');
+    assert.equal(core.money(12989), '12,989.000 KD');
+    assert.equal(core.money(999.9996), '1,000.000 KD');
+    assert.equal(core.money(-1234.5), '-1,234.500 KD');
+    assert.equal(core.money(1000000), '1,000,000.000 KD');
+    assert.equal(core.money(0.07), '0.070 KD');
     assert.equal(core.groupThousands('1234567.891'), '1,234,567.891');
   });
 });
@@ -221,14 +221,11 @@ describe('orderGross / orderNet', () => {
     const o = { qty: { p1: 1, p3: 5, ghost: 9 }, discountPct: 0 };
     assert.equal(core.orderGross(o, PRODUCTS), 2.5);
   });
-  test('applies percentage discount with 2-decimal rounding', () => {
+  test('applies percentage discount, rounded to the fils', () => {
     const o = { qty: { p2: 1 }, discountPct: 15 };
     assert.equal(core.orderNet(o, PRODUCTS), 8.5);
-    // Pins current float behavior: 2.5 * 0.67 computes as 1.67499999...,
-    // so the half-fils case rounds DOWN. If rounding policy ever changes
-    // (e.g. to always round half up), update this expectation deliberately.
     const o2 = { qty: { p1: 1 }, discountPct: 33 };
-    assert.equal(core.orderNet(o2, PRODUCTS), 1.67);
+    assert.equal(core.orderNet(o2, PRODUCTS), 1.675);   // 1.67 in the two-decimal days: 5 fils lost
   });
   test('handles 100% discount and missing discountPct', () => {
     assert.equal(core.orderNet({ qty: { p2: 2 }, discountPct: 100 }, PRODUCTS), 0);
@@ -469,8 +466,8 @@ describe('rangeSummary', () => {
     assert.equal(s.tasksDue, 1); // done task excluded
     assert.equal(s.perRep.length, 2);
     assert.equal(s.perRep[0].rep, 'Mariam'); // sorted by revenue desc
-    assert.equal(s.contacts, 4); // 2 doctors + 1 phone contact + 1 doctor
-    assert.equal(s.perRep.find(r => r.rep === 'Mariam').contacts, 3);
+    assert.equal(s.contacts, 3); // seen = met on a field visit, as in the scorecard: 2 doctors + 1 doctor (the phone contact is a call)
+    assert.equal(s.perRep.find(r => r.rep === 'Mariam').contacts, 2);
     assert.equal(s.perRep.find(r => r.rep === 'Renova').contacts, 1);
   });
   test('filters by a single rep', () => {
@@ -1133,7 +1130,7 @@ describe('rep and customer matching', () => {
     assert.equal(PG.money.tiles[0].big, 'KD 864');
     assert.ok(/^last week KD [\d,]+/.test(PG.money.tiles[0].detail), PG.money.tiles[0].detail);   // a fixed yardstick every week
     assert.equal(PG.money.tiles[2].big, 'KD 180');                                         // Oasis 154.80 + the IPR gauge 25
-    assert.equal(PG.money.recon, 'ERP 4–8 Oct: 8 invoices with value (KD 875.35) + 2 sample documents (KD 0) + 1 return (−KD 11.25) = KD 864.10');
+    assert.equal(PG.money.recon, 'ERP 4–8 Oct: 8 invoices with value (KD 875.350) + 2 sample documents (KD 0) + 1 return (−KD 11.250) = KD 864.100');
     assert.equal(PG.money.title, 'KD 864 invoiced, all clinic invoices within discount limits');
     assert.ok(PG.money.concentration && PG.money.concentration.net === 529.25);
     assert.deepEqual(PG.money.mix.map(m => m.key), ['existing', 'newAccounts', 'channel', 'returns']);
@@ -1839,7 +1836,7 @@ describe('DSR achieved sales (MTD)', () => {
     const t = core.coachInsights({ from: '2026-08-01', to: today, today, repFilter: 'all', visits: [], clinics: [], dayPlans: {},
       targets: { Mariam: { revenue: 1000, achieved: 200, achievedAsOf: '2026-08-24' } },
       erpMtd: { Mariam: { amount: 600, asOf: '2026-08-20', covered: '2026-08-20' } } }).find(i => i.key === 'target-Mariam');
-    assert.match(t.detail, /^600\.00 KD \(ERP sales files\)/);
+    assert.match(t.detail, /^600\.000 KD \(ERP sales files\)/);
   });
 });
 
@@ -2895,17 +2892,17 @@ describe('UMI18N dictionary', () => {
     assert.equal(i18n.tr('3 overdue follow-ups'), '3 متابعة متأخرة');
     assert.equal(i18n.tr('5ayr Pharmacy (never visited), Sample Seaside Hospital (12d) +27 more. Class A/B clinics buy the most — put them in next week’s plan.'),
       '5ayr Pharmacy (لم تُزر أبداً), Sample Seaside Hospital (قبل 12 يوم) +27 أخرى. عيادات الفئة A/B تشتري الأكثر — ضعها في خطة الأسبوع القادم.');
-    assert.equal(i18n.tr('300.00 KD (from uploaded sales) of 1,000.00 KD so far. Needs about 50 KD/day for the remaining 14 working days (Sun–Thu) — steer the visits toward clinics that already order.'),
-      '300.00 د.ك (من ملف المبيعات المرفوع) من 1,000.00 د.ك حتى الآن. تحتاج نحو 50 د.ك/يوم لبقية 14 يوم عمل (الأحد–الخميس) — وجّه الزيارات نحو العيادات التي تشتري بالفعل.');
+    assert.equal(i18n.tr('300.000 KD (from uploaded sales) of 1,000.000 KD so far. Needs about 50 KD/day for the remaining 14 working days (Sun–Thu) — steer the visits toward clinics that already order.'),
+      '300.000 د.ك (من ملف المبيعات المرفوع) من 1,000.000 د.ك حتى الآن. تحتاج نحو 50 د.ك/يوم لبقية 14 يوم عمل (الأحد–الخميس) — وجّه الزيارات نحو العيادات التي تشتري بالفعل.');
     // the core's own source label and a grouped per-day amount (the money format, integration pass)
-    assert.equal(i18n.tr('12,989.00 KD (ERP sales files) of 20,000.00 KD so far. Needs about 1,402 KD/day for the remaining 5 working days (Sun–Thu) — steer the visits toward clinics that already order.'),
-      '12,989.00 د.ك (ملفات مبيعات ERP) من 20,000.00 د.ك حتى الآن. تحتاج نحو 1,402 د.ك/يوم لبقية 5 يوم عمل (الأحد–الخميس) — وجّه الزيارات نحو العيادات التي تشتري بالفعل.');
-    assert.equal(i18n.tr('Class A · 1,234.50 د.ك ordered'), 'فئة A · طلبيات بقيمة 1,234.50 د.ك');
+    assert.equal(i18n.tr('12,989.000 KD (ERP sales files) of 20,000.000 KD so far. Needs about 1,402 KD/day for the remaining 5 working days (Sun–Thu) — steer the visits toward clinics that already order.'),
+      '12,989.000 د.ك (ملفات مبيعات ERP) من 20,000.000 د.ك حتى الآن. تحتاج نحو 1,402 د.ك/يوم لبقية 5 يوم عمل (الأحد–الخميس) — وجّه الزيارات نحو العيادات التي تشتري بالفعل.');
+    assert.equal(i18n.tr('Class A · 1,234.500 د.ك ordered'), 'فئة A · طلبيات بقيمة 1,234.500 د.ك');
     assert.equal(i18n.tr('0 doctors · Mariam'), '0 أطباء · Mariam');
   });
   test('data is never translated: names, numbers, unknown text return null', () => {
     assert.equal(i18n.tr('Hilal Dental Center'), null);
-    assert.equal(i18n.tr('12.50 KD'), null);
+    assert.equal(i18n.tr('12.500 KD'), null);
     assert.equal(i18n.tr(''), null);
     assert.equal(i18n.tr(null), null);
     assert.equal(i18n.tr('Waterpik Cordless Plus'), null);
@@ -2967,9 +2964,9 @@ describe('UMI18N dictionary', () => {
       ["No order: Stock still available", "بلا طلب: Stock still available"],
       ["+4 more in the detailed report", "+4 في التقرير المفصل"],
       ["2 of 52", "2 من 52"],
-      ["⚠️ Lines not loaded on this device — 1,234.00 د.ك net · 120 lines", "⚠️ السطور لم تُحمَّل على هذا الجهاز — 1,234.00 د.ك net · 120 lines"],
-      ["· 6,335.42 د.ك of 21,000.00 د.ك", "· 6,335.42 د.ك من 21,000.00 د.ك"],
-      ["· ⁦-35.42⁩ د.ك of 21,000.00 د.ك", "· ⁦-35.42⁩ د.ك من 21,000.00 د.ك"],
+      ["⚠️ Lines not loaded on this device — 1,234.000 د.ك net · 120 lines", "⚠️ السطور لم تُحمَّل على هذا الجهاز — 1,234.000 د.ك net · 120 lines"],
+      ["· 6,335.420 د.ك of 21,000.000 د.ك", "· 6,335.420 د.ك من 21,000.000 د.ك"],
+      ["· ⁦-35.42⁩ د.ك of 21,000.000 د.ك", "· ⁦-35.42⁩ د.ك من 21,000.000 د.ك"],
       ["12 files · 20796 lines · data up to", "12 ملفات · 20796 سطر · آخر بيانات حتى"],
       ["1 file · 3 lines · last confirmed save ٨‏/١٠‏/٢٠٢٦، ١٠:٠٠ ص ·", "1 ملف · 3 سطر · آخر حفظ مؤكَّد ٨‏/١٠‏/٢٠٢٦، ١٠:٠٠ ص ·"],
       ["0 files · 0 lines ·", "0 ملفات · 0 سطر ·"],
@@ -2978,8 +2975,8 @@ describe('UMI18N dictionary', () => {
       ["5 lines of the file have no date or invoice number and will not be read (120 will be read).\nContinue?", "5 سطرًا في الملف بلا تاريخ أو رقم فاتورة ولن تُقرأ (سيُقرأ 120).\nالمتابعة؟"],
       ["The file ends on 21 سبتمبر while what is saved runs to 7 أكتوبر.\nReplace the newer data with this older file?", "الملف ينتهي في 21 سبتمبر بينما المحفوظ يصل إلى 7 أكتوبر.\nاستبدال البيانات الأحدث بهذا الملف الأقدم؟"],
       ["↩️ Import cancelled — the file is older than what is saved (7 أكتوبر)", "↩️ أُلغي الاستيراد — الملف أقدم من المحفوظ (7 أكتوبر)"],
-      ["✅ File saved to the cloud (1 أكتوبر – 7 أكتوبر · 1,234.00 د.ك)", "✅ حُفظ الملف في السحابة (1 أكتوبر – 7 أكتوبر · 1,234.00 د.ك)"],
-      ["Delete the file 1 أكتوبر – 7 أكتوبر (1,234.00 د.ك)?\nIt can be restored from the backups for 7 days.", "حذف ملف 1 أكتوبر – 7 أكتوبر (1,234.00 د.ك)؟\nيمكن استرجاعه خلال 7 أيام من النسخ الاحتياطية."],
+      ["✅ File saved to the cloud (1 أكتوبر – 7 أكتوبر · 1,234.000 د.ك)", "✅ حُفظ الملف في السحابة (1 أكتوبر – 7 أكتوبر · 1,234.000 د.ك)"],
+      ["Delete the file 1 أكتوبر – 7 أكتوبر (1,234.000 د.ك)?\nIt can be restored from the backups for 7 days.", "حذف ملف 1 أكتوبر – 7 أكتوبر (1,234.000 د.ك)؟\nيمكن استرجاعه خلال 7 أيام من النسخ الاحتياطية."],
       ["(merged — 3 branches)", "(موحّد — 3 فروع)"],
       ["⚠️ 4 customers need a link by hand (in yellow below) — their sales count for no clinic until you link them.", "⚠️ 4 عميل يحتاج ربطاً يدوياً (بالأصفر أدناه) — لن تُحسب مبيعاتهم لأي عيادة حتى تربطهم."],
       ["17 clinics · 5 visits", "17 عيادة · 5 زيارة"],
@@ -4283,14 +4280,14 @@ describe('Clinics card = the month figure (v115)', () => {
     assert.equal(a.net, 36); assert.equal(a.ret, 10); assert.equal(a.invoices, 3);
   });
 
-  test('centsSplit: the parts as shown add up to the total as shown, each within a cent, a zero stays zero', () => {
+  test('centsSplit: the parts as shown add up to the total as shown, each within a fils, a zero stays zero', () => {
     assert.deepEqual(core.centsSplit([74, 12, 5], 91), [74, 12, 5]);
-    assert.deepEqual(core.centsSplit([0.005, 0.005], 0.01), [0.01, 0]);
-    assert.deepEqual(core.centsSplit([1.234, 0, 2.345], 3.58), [1.23, 0, 2.35]);
-    assert.deepEqual(core.centsSplit([-0.005, 0.02], 0.02), [0, 0.02]);
-    const sp = core.centsSplit([10.004, -3.336, 0], 6.67);                 // a tie: either part may take the cent
-    assert.equal(Math.round(sp[0] * 100) + Math.round(sp[1] * 100), 667); assert.equal(sp[2], 0);
-    assert.ok(Math.abs(sp[0] - 10.004) < 0.01 && Math.abs(sp[1] + 3.336) < 0.01, JSON.stringify(sp));
+    assert.deepEqual(core.centsSplit([0.005, 0.005], 0.01), [0.005, 0.005]);
+    assert.deepEqual(core.centsSplit([1.2344, 0, 2.3454], 3.58), [1.234, 0, 2.346]);   // the fils left over goes to the largest part
+    assert.deepEqual(core.centsSplit([1.0006, 2.0006], 3.001), [1.001, 2]);              // a fils too many comes off it
+    const sp = core.centsSplit([10.0044, -3.3364, 0], 6.668);
+    assert.equal(Math.round(sp[0] * 1000) + Math.round(sp[1] * 1000), 6668); assert.equal(sp[2], 0);
+    assert.ok(Math.abs(sp[0] - 10.0044) < 0.002 && Math.abs(sp[1] + 3.3364) < 0.002, JSON.stringify(sp));
   });
 
   // The previous erpMtd, line for line: the shared pass must give the same map.
@@ -4315,7 +4312,7 @@ describe('Clinics card = the month figure (v115)', () => {
       const sp = (spans[rep] || []).sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
       let complete = !!sp.length && sp[0].from <= core.addDaysStr(mStart, 3), end = sp.length ? sp[0].to : null;
       for(let i = 1; complete && i < sp.length; i++){ if(sp[i].from > core.addDaysStr(end, 4)) break; if(sp[i].to > end) end = sp[i].to; }
-      map[rep] = { amount: Math.round(sums[rep] * 100) / 100, asOf: asOf[rep], covered: end || asOf[rep], complete };
+      map[rep] = { amount: Math.round(sums[rep] * 1000) / 1000, asOf: asOf[rep], covered: end || asOf[rep], complete };
     });
     return map;
   }
@@ -4350,12 +4347,12 @@ describe('Clinics card = the month figure (v115)', () => {
       let tc = 0;
       ms.people.forEach(p => {
         assert.equal(p.total, core.monthAchievement(p.rep, d).amount, `#${t} ${p.rep} total`);
-        assert.equal(Math.round(p.clinics * 100) + Math.round(p.channels * 100) + Math.round(p.ignored * 100), Math.round(p.total * 100), `#${t} ${p.rep} parts`);
-        tc += Math.round(p.total * 100);
+        assert.equal(Math.round(p.clinics * 1000) + Math.round(p.channels * 1000) + Math.round(p.ignored * 1000), Math.round(p.total * 1000), `#${t} ${p.rep} parts`);
+        tc += Math.round(p.total * 1000);
         const one = core.monthCustomerSales(d, { rep: p.rep });
         assert.deepEqual(one.people, [p], `#${t} ${p.rep} alone`);
       });
-      assert.equal(Math.round(ms.totals.total * 100), tc, '#' + t + ' total');
+      assert.equal(Math.round(ms.totals.total * 1000), tc, '#' + t + ' total');
       Object.keys(core.erpMtd(d)).forEach(r => assert.ok(ms.people.some(p => p.rep === r), `#${t} ${r} listed`));
     }
   });
@@ -4910,7 +4907,7 @@ describe('management dashboard (v123)', () => {
     assert.deepEqual(D.perDay.workdays, { total: 21, done: 6, left: 15, asOf: '2026-10-08' });
     assert.equal(D.perDay.amount, 93.6); assert.equal(D.perDay.soFar, 66);
     const one = core.execDashboard(d, { reps, rep: M });
-    assert.deepEqual([one.sales.amount, one.target.amount, one.achievement.pct, one.remaining, one.perDay.amount], [231, 1000, 23, 769, Math.round(769 / 15 * 100) / 100]);
+    assert.deepEqual([one.sales.amount, one.target.amount, one.achievement.pct, one.remaining, one.perDay.amount], [231, 1000, 23, 769, Math.round(769 / 15 * 1000) / 1000]);
     assert.equal(core.execDashboard(d, { reps, month: '2026-12' }).month, '2026-10');   // never a month after today's
   });
 
@@ -5061,7 +5058,7 @@ describe('management dashboard (v123)', () => {
   test('customers to act on: under-performing against the same days of 3 months; high potential = A/B with no invoice', () => {
     const d = data(), D = core.execDashboard(d, { reps });
     assert.deepEqual(D.act.prior.map(p => p.to), ['2026-09-08', '2026-08-08', '2026-07-08']);
-    assert.deepEqual(D.act.under.map(x => [x.name, x.owner, x.current, x.average, x.bought]), [['Birch Dental Center', M, 20, 196.67, 3]]);
+    assert.deepEqual(D.act.under.map(x => [x.name, x.owner, x.current, x.average, x.bought]), [['Birch Dental Center', M, 20, 196.667, 3]]);
     assert.deepEqual(D.act.potential.map(x => [x.name, x.cls, x.bought, x.lastVisit]), [['Fern Dental Center', 'A', 1, '2026-09-15'], ['Cobalt Smile Clinic', 'B', 0, '2026-09-10']]);
     // handed over this month: not hers to lose
     const moved = CLINICS.map(c => c.id === 'm2' ? Object.assign({}, c, { rep: R, prevRep: M, repSince: '2026-10-01' }) : c);
@@ -5111,7 +5108,7 @@ describe('management dashboard (v123)', () => {
     assert.deepEqual([D.forecast.target, D.forecast.pct, D.forecast.forTarget], [1800, 77, 1386]);
     assert.deepEqual(D.byPerson.map(p => p.forecast), [808.5, 577.5, 700]);
     // the management report (13-exports.js, tstats): amount ÷ max(1, working days to its as-of day) × the month's working days
-    const mr = a => Math.round(a.amount / Math.max(1, core.workingDaysBetween('2026-10-01', a.asOf)) * core.workingDaysBetween('2026-10-01', '2026-10-31') * 100) / 100;
+    const mr = a => Math.round(a.amount / Math.max(1, core.workingDaysBetween('2026-10-01', a.asOf)) * core.workingDaysBetween('2026-10-01', '2026-10-31') * 1000) / 1000;
     reps.forEach(r => assert.equal(D.forecast.byRep[r].amount, mr(core.monthAchievement(r, d)), r));
     // a lagging file (today 11 Oct, the file to 8 Oct): projected from the 8th, not from today
     assert.deepEqual(core.execDashboard(data({ today: '2026-10-11' }), { reps }).forecast.byRep[M], { amount: 808.5, asOf: '2026-10-08', done: 6, total: 21 });
@@ -5180,12 +5177,9 @@ describe('management dashboard (v123)', () => {
       row('2026-11-04', 'SINV7405', 'My Fatoorah', 1.115, MS, 'p'), row('2026-11-04', 'SINV7406', 'Marketing Philips', 2.225, MS, 'i'),
       row('2026-11-05', 'SINV7407', 'Ember Dental Center', 3.335, RS, 'i'), row('2026-11-05', 'SINV7408', 'Harbor Dental Center', 0.335, GS, 'p')] });
     const d = data({ today: '2026-11-05', erpSales: es }), D = core.execDashboard(d, { reps });
-    const c = list => list.reduce((s, x) => s + Math.round(x.net * 100), 0), k = v => Math.round(v * 100);
+    const c = list => list.reduce((s, x) => s + Math.round(x.net * 1000), 0), k = v => Math.round(v * 1000);
     assert.deepEqual(D.byPerson.map(p => p.amount), reps.map(r => core.monthAchievement(r, d).amount));
     assert.equal(k(D.sales.amount), D.byPerson.reduce((s, p) => s + k(p.amount), 0));
-    // rounded day by day on their own the days would make 67.04; shown, they make the figure
-    const raw = {}; es.periods.find(p => p.id === 'nov').rows.forEach(r => { raw[r[0]] = (raw[r[0]] || 0) + r[6]; });
-    assert.notEqual(Object.values(raw).reduce((s, v) => s + k(v), 0), k(D.sales.amount));
     assert.equal(c(D.daily.days), k(D.sales.amount));
     assert.equal(c(D.byBrand.rows), k(D.sales.amount)); assert.equal(c(D.byProduct.rows), k(D.sales.amount));
     D.byBrand.rows.forEach(b => assert.equal(c(D.byProduct.rows.filter(p => p.brand === b.brand)), k(b.net), b.brand));
@@ -5196,10 +5190,10 @@ describe('management dashboard (v123)', () => {
       assert.equal(k(p.total), k(D.byPerson.find(x => x.rep === p.rep).amount), p.rep);
       assert.equal(c(D.customers.accounts.filter(a => a.reps.length === 1 && a.reps[0] === p.rep)), k(p.clinics) + k(p.channels), p.rep);
     });
-    // Dr. Ghaith's only line (0.335) is his figure, his customer and his product part alike: 0.34 everywhere
+    // Dr. Ghaith's only line (0.335) is his figure, his customer and his product part alike
     const harbor = D.customers.accounts.find(a => a.name === 'Harbor Dental Center');
     const son = core.execDrill(d, { reps, product: { name: 'Sonicare 4300', brand: 'philips' } });
-    assert.deepEqual([D.byPerson[2].amount, harbor.net, son.people.find(p => p.rep === G).net, son.accounts.find(a => a.name === 'Harbor Dental Center').net], [0.34, 0.34, 0.34, 0.34]);
+    assert.deepEqual([D.byPerson[2].amount, harbor.net, son.people.find(p => p.rep === G).net, son.accounts.find(a => a.name === 'Harbor Dental Center').net], [0.335, 0.335, 0.335, 0.335]);
     // every drill-down adds up to its row
     D.customers.accounts.forEach(a => { const X = core.execDrill(d, { reps, account: a.key });
       assert.equal(X.total, a.net, a.name); [X.brands, X.products, X.invoices].forEach(l => assert.equal(c(l), k(a.net), a.name)); });
@@ -5291,7 +5285,7 @@ describe('management dashboard (v123)', () => {
     assert.deepEqual(core.execDashboard(d, { reps, month: '2026-09' }).byPerson.map(p => p.amount), [440, 70, 300]);
     assert.deepEqual(D.customers.accounts.find(a => a.name === 'Birch Dental Center').reps, [R]);
     // its history is the customer's own: it bought under Mariam, it is Renova's to act on now
-    assert.deepEqual(core.execDashboard(d, { reps, rep: R }).act.under.map(x => [x.name, x.owner, x.average]), [['Birch Dental Center', R, 196.67]]);
+    assert.deepEqual(core.execDashboard(d, { reps, rep: R }).act.under.map(x => [x.name, x.owner, x.average]), [['Birch Dental Center', R, 196.667]]);
   });
 
   test('a target the Today card shows from another month is used as it does, and named', () => {
@@ -5359,7 +5353,7 @@ describe('management dashboard (v123)', () => {
     assert.equal(periods.reduce((s, p) => s + p.rows.length, 0), 30000);
     const t0 = process.hrtime.bigint(), D = core.execDashboard(big, { reps: P3 }), ms = Number(process.hrtime.bigint() - t0) / 1e6;
     assert.ok(ms < 2000, 'execDashboard took ' + Math.round(ms) + ' ms');                    // measured here: 0.17–0.28 s (without the shared pass: 3.6 s)
-    assert.equal(D.sales.amount, Math.round(P3.reduce((s, r) => s + core.monthAchievement(r, big).amount, 0) * 100) / 100);
+    assert.equal(D.sales.amount, Math.round(P3.reduce((s, r) => s + core.monthAchievement(r, big).amount, 0) * 1000) / 1000);
     assert.equal(D.ytd.months.length, 11);
     const t1 = process.hrtime.bigint(), X = core.execDrill(big, { reps: P3, account: D.customers.accounts[0].key }), ms2 = Number(process.hrtime.bigint() - t1) / 1e6;
     assert.ok(ms2 < 1000, 'execDrill took ' + Math.round(ms2) + ' ms');                         // measured here: about 0.04 s
@@ -5439,12 +5433,12 @@ describe('management dashboard (v123)', () => {
     assert.deepEqual(W.map(w => [w.week, w.from, w.to]), [[1, '2026-10-01', '2026-10-07'], [2, '2026-10-08', '2026-10-14'], [3, '2026-10-15', '2026-10-21'], [4, '2026-10-22', '2026-10-31']]);
     assert.equal(W[1].current, true); assert.equal(W[1].at, '2026-10-08');
     assert.equal(W[1].achieved, D.achievement.achieved);                     // the running week's bar = the month's figure (the people with a target)
-    assert.equal(W[0].achieved, Math.round(days.filter(x => x.date <= '2026-10-07').reduce((a, x) => a + x.net, 0) * 100) / 100);
+    assert.equal(W[0].achieved, Math.round(days.filter(x => x.date <= '2026-10-07').reduce((a, x) => a + x.net, 0) * 1000) / 1000);
     assert.deepEqual([W[2].achieved, W[3].achieved], [null, null]);            // weeks after the last line: no bar
     const wd = D.perDay.workdays;                                               // the pace on the day of the figure: target × done ÷ total
-    assert.equal(W[1].pace, Math.round(D.achievement.target * wd.done / wd.total * 100) / 100);
+    assert.equal(W[1].pace, Math.round(D.achievement.target * wd.done / wd.total * 1000) / 1000);
     assert.equal(W[3].pace, D.achievement.target);                              // at the month's end the line reaches the target
-    assert.equal(W[0].pace, Math.round(D.achievement.target * core.workingDaysBetween('2026-10-01', '2026-10-07') / 21 * 100) / 100);
+    assert.equal(W[0].pace, Math.round(D.achievement.target * core.workingDaysBetween('2026-10-01', '2026-10-07') / 21 * 1000) / 1000);
     // the team's lines (everyone's, no target): the bars still add up to the figure, no target points
     const all = core.homeWeeks('2026-10', D.daily.days, null);
     assert.equal(all[1].achieved, D.sales.amount); assert.equal(all[0].pace, null);
@@ -5475,7 +5469,7 @@ describe('management dashboard (v123)', () => {
     assert.ok(Math.abs(F[F.length - 1].forecast - D.forecast.forTarget) <= 0.02, F[F.length - 1].forecast + ' vs ' + D.forecast.forTarget);
     const all = core.homeForecastDays('2026-10', D.daily.days);
     assert.ok(Math.abs(all[all.length - 1].forecast - D.forecast.amount) <= 0.03);
-    assert.equal(core.homeForecastDays('2026-11', [{ date: '2026-11-01', net: 5 }])[0].forecast, Math.round(5 / 1 * core.workingDaysBetween('2026-11-01', '2026-11-30') * 100) / 100);   // 1 Nov 2026 is a Sunday
+    assert.equal(core.homeForecastDays('2026-11', [{ date: '2026-11-01', net: 5 }])[0].forecast, Math.round(5 / 1 * core.workingDaysBetween('2026-11-01', '2026-11-30') * 1000) / 1000);   // 1 Nov 2026 is a Sunday
     assert.equal(core.homeForecastDays('2026-08', [{ date: '2026-08-01', net: 5 }])[0].forecast, null);   // a Saturday before any working day
   });
 
@@ -5651,10 +5645,10 @@ describe('alerts center (v121)', () => {
     const a = one(run(M), 'target:Mariam:2026-11');
     assert.equal(core.monthAchievement(M, Object.assign({ today: TODAY }, DATA())).amount, 1000);   // the Today card's figure
     assert.deepEqual(a.why, [
-      'Achieved 1,000.00 KD of the 10,000.00 KD target (10%) — ERP sales files to Nov 9.',
-      'Working days (Sun–Thu) to the ERP cut-off: 7 of 22. An even pace would be 3,181.82 KD (32%) by then.',
-      'Pace: 31% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.86 KD.',   // (alerts review F1: one rule, no second percentage of the same ratio)
-      'To reach the target: 600.00 KD a working day over the 15 working days left.']);
+      'Achieved 1,000.000 KD of the 10,000.000 KD target (10%) — ERP sales files to Nov 9.',
+      'Working days (Sun–Thu) to the ERP cut-off: 7 of 22. An even pace would be 3,181.818 KD (32%) by then.',
+      'Pace: 31% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.857 KD.',   // (alerts review F1: one rule, no second percentage of the same ratio)
+      'To reach the target: 600.000 KD a working day over the 15 working days left.']);
     assert.equal(a.title, 'Month target at risk');
     assert.deepEqual(a.open, { screen: 'coach', rep: M });           // the coach on Reports says the same, by the same rule
     assert.ok(!run(R).some(x => x.type === 'target'), 'Renova is at 141% of an even pace');
@@ -5667,7 +5661,7 @@ describe('alerts center (v121)', () => {
     assert.equal(core.alertSettings({ targetPacePct: 30 }).targetPacePct, undefined, 'no second pace limit beside the coach\'s');
   });
   test('target at risk: the sales coach\'s verdict, by the one rule both use (v122)', () => {
-    // 1000 KD to Nov 9 (7 of 22 working days): a 3500 KD target expects 1113.64 KD by then — 89.8% of
+    // 1000 KD to Nov 9 (7 of 22 working days): a 3500 KD target expects 1113.640 KD by then — 89.8% of
     // an even pace. The coach says "behind" (below 90%); a rounded 90% must not hide the alert.
     const coachSays = d => { const ins = core.coachInsights({ erpMtd: core.erpMtd(Object.assign({ today: TODAY }, d)), today: TODAY, repFilter: M,
       visits: [], clinics: d.clinics, targets: d.targets, dayPlans: {} }).find(i => i.key === 'target-' + M); return ins ? ins.data.state : null; };
@@ -5680,20 +5674,20 @@ describe('alerts center (v121)', () => {
     const a = one(run(M, { data: d }), 'target:Mariam:2026-11');
     // the one pace rule's percentage, cut on its word's side (89.8 % → 89); the month-end figure with no second percentage
     // of the same ratio (it read "(90%)" beside "Pace: 89%" — alerts review F1)
-    assert.equal(a.why[2], 'Pace: 89% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.86 KD.');
+    assert.equal(a.why[2], 'Pace: 89% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.857 KD.');
     const pc = core.paceOf(1000, 3500, 7, 22);
     assert.deepEqual([pc.state, pc.pct], ['behind', 89]);
     assert.deepEqual([core.paceOf(2854, 10000, 7, 22).state, core.paceOf(2854, 10000, 7, 22).pct], ['behind', 89]);   // 89.70 %: behind, never 90
     assert.deepEqual([core.paceOf(2864, 10000, 7, 22).state, core.paceOf(2864, 10000, 7, 22).pct], ['on', 90]);       // 90.01 %
     assert.deepEqual([core.paceOf(3182, 10000, 7, 22).state, core.paceOf(10000, 10000, 7, 22).state], ['ahead', 'hit']);
-    assert.equal(a.why[3], 'To reach the target: 167.00 KD a working day over the 15 working days left.');   // the coach's own figure (KD/day, rounded up)
+    assert.equal(a.why[3], 'To reach the target: 167.000 KD a working day over the 15 working days left.');   // the coach's own figure (KD/day, rounded up)
     const tp = core.targetPace(3500, 1000, TODAY, '2026-11-09');
     assert.deepEqual([tp.state, tp.workedSoFar, tp.totalWork, tp.daysLeft, tp.perDay], ['behind', 7, 22, 15, 167]);
     // a file that carries her covers the month, and no invoice of hers yet: the Today card and the alert count 0 KD
     // (monthAchievement); the coach has no line of hers to judge (erpMtd lists sellers only) — said, never a made-up figure
     const none = DATA(); none.erpSales.periods[1] = Object.assign({}, none.erpSales.periods[1], { rows: NOV.filter(r => r[8] !== RS) });
     const zero = one(run(R, { data: none }), 'target:Renova:2026-11');
-    assert.equal(zero.why[0], 'Achieved 0.00 KD of the 2,000.00 KD target (0%) — ERP sales files to Nov 9.');
+    assert.equal(zero.why[0], 'Achieved 0.000 KD of the 2,000.000 KD target (0%) — ERP sales files to Nov 9.');
     assert.equal(core.coachInsights({ erpMtd: core.erpMtd(Object.assign({ today: TODAY }, none)), today: TODAY, repFilter: R, visits: [], clinics: none.clinics, targets: none.targets, dayPlans: {} })
       .some(i => i.key === 'target-' + R), false);
   });
@@ -6026,13 +6020,13 @@ describe('alerts center (v121)', () => {
     assert.equal(i18n.tr('Mariam: 2 follow-ups overdue'), 'Mariam: متابعتان متأخرتان');
     assert.equal(i18n.tr('Birchwood Center — was due 5 نوفمبر (6 days ago)'), 'Birchwood Center — كانت مستحقة 5 نوفمبر (قبل 6 أيام)');
     // an amount as the Arabic UI writes it: the same grouping, د.ك after the figure (kdAr, v125)
-    assert.equal(i18n.tr('Amberline Clinic — 100.00 KD vs 800.00 KD (−88%)'), 'Amberline Clinic — 100.00 د.ك مقابل 800.00 د.ك (−88%)');
-    assert.equal(i18n.tr('Achieved 1,000.00 KD of the 10,000.00 KD target (10%) — ERP sales files to 9 نوفمبر.'), 'المحقق 1,000.00 د.ك من تارغت 10,000.00 د.ك (10%) — من ملفات مبيعات ERP حتى 9 نوفمبر.');
+    assert.equal(i18n.tr('Amberline Clinic — 100.000 KD vs 800.000 KD (−88%)'), 'Amberline Clinic — 100.000 د.ك مقابل 800.000 د.ك (−88%)');
+    assert.equal(i18n.tr('Achieved 1,000.000 KD of the 10,000.000 KD target (10%) — ERP sales files to 9 نوفمبر.'), 'المحقق 1,000.000 د.ك من تارغت 10,000.000 د.ك (10%) — من ملفات مبيعات ERP حتى 9 نوفمبر.');
   });
 });
 
 describe('one pace rule everywhere (the owner\'s decision of 17 Nov: on pace from 90 % — UMCore.paceOf)', () => {
-  // Mariam: a 10,000 KD target; the files to Nov 9 (7 of November's 22 working days: an even pace is 3,181.82 KD by
+  // Mariam: a 10,000 KD target; the files to Nov 9 (7 of November's 22 working days: an even pace is 3,181.818 KD by
   // then); she invoiced 2,854 KD = 89.70 % of that even pace — behind by the rule, "90%" once rounded.
   const M = 'Mariam', R = 'Renova', MS = 'Mariam Sample', RS = 'Ranova Sample Person';
   const row = (d, doc, cust, net, sm) => [d, doc, 0, 'Waterpik Cordless Plus', 1, net, net, 0, sm, 'Waterpik', cust, 'Clinics', 0, ''];
@@ -6046,7 +6040,7 @@ describe('one pace rule everywhere (the owner\'s decision of 17 Nov: on pace fro
   test('the forecast\'s % of the target is the pace card\'s own percentage, cut on its word\'s side — 89.7 % reads 89, never 90 beside "Behind pace"', () => {
     const D = core.execDashboard(data(), { rep: M, reps: [M, R] }), A = D.achievement, wd = D.perDay.workdays;
     const word = core.paceOf(A.achieved, A.target, wd.done, wd.total);                       // the pace card's verdict (msPace)
-    assert.deepEqual([wd.done, wd.total, A.achieved, D.forecast.forTarget], [7, 22, 2854, 8969.71]);
+    assert.deepEqual([wd.done, wd.total, A.achieved, D.forecast.forTarget], [7, 22, 2854, 8969.714]);
     assert.deepEqual([word.state, word.pct, D.forecast.pct], ['behind', 89, 89]);             // rounded, 8,969.71 ÷ 10,000 read 90%
     // 2,864 KD = 90.01 %: on pace, 90
     const on = core.execDashboard(data({ nov: [row('2026-11-02', 'SINV11', 'Amberline Clinic', 2864, MS)] }), { rep: M, reps: [M, R] });
@@ -6065,7 +6059,7 @@ describe('one pace rule everywhere (the owner\'s decision of 17 Nov: on pace fro
     const T = core.execDashboard(data({ periods }), { rep: 'all', reps: [M, R] }), F = T.forecast;
     assert.deepEqual([F.byRep[M].done, F.byRep[R].done], [7, 5]);
     // (8,969.71 + 405 ÷ 5 × 22 = 1,782) ÷ 12,000 = 89.6 %: 89 (it read 90%), on the side of the team's word ("behind")
-    assert.deepEqual([F.forTarget, F.target, F.pct], [10751.71, 12000, 89]);
+    assert.deepEqual([F.forTarget, F.target, F.pct], [10751.714, 12000, 89]);
     assert.equal(F.pct, core.paceOf(F.forTarget, F.target, 1, 1).pct);
     const TA = T.achievement, tw = T.perDay.workdays;
     assert.equal(core.paceOf(TA.achieved, TA.target, tw.done, tw.total).state, 'behind');
@@ -6253,5 +6247,88 @@ describe('a joint visit with several colleagues, and an event over several days 
     // two events on one day are two visits (never collapsed as a double-save)
     const two = core.eventVisits({ eventId: 'e2', name: 'Talk', days: ['2026-12-01'], clinicId: null, rep: G, ts: 5 }).concat(recs.slice(0, 1));
     assert.equal(core.dedupeVisits(two).unique.length, 2);
+  });
+});
+
+describe('a month runs from the 1st to its last day (owner\'s rule, every month)', () => {
+  test('periodBounds: months of 28, 29, 30 and 31 days, the quarter, the week', () => {
+    const b = core.periodBounds;
+    assert.deepEqual(b(30, '2026-10-08'), { from: '2026-10-01', to: '2026-10-08' });
+    ['2026-02-28', '2028-02-29', '2026-09-30', '2026-12-31', '2026-10-01'].forEach(d => assert.deepEqual(b(30, d), { from: d.slice(0, 8) + '01', to: d }));
+    assert.deepEqual(b(30, '2026-10-08', true), { from: '2026-09-01', to: '2026-09-08' });
+    assert.deepEqual(b(30, '2026-03-31', true), { from: '2026-02-01', to: '2026-02-28' });
+    assert.deepEqual(b(30, '2026-01-15', true), { from: '2025-12-01', to: '2025-12-15' });
+    assert.deepEqual(b(90, '2026-11-30'), { from: '2026-10-01', to: '2026-11-30' });
+    assert.deepEqual(b(90, '2026-05-31', true), { from: '2026-01-01', to: '2026-02-28' });
+    assert.deepEqual(b(7, '2026-10-08'), { from: '2026-10-02', to: '2026-10-08' });
+    assert.deepEqual(b(7, '2026-10-08', true), { from: '2026-09-25', to: '2026-10-01' });
+    assert.deepEqual(b(9999, '2026-10-08'), { from: null, to: null });
+  });
+  test('fieldVisitsOf: a joint visit logged by both of its people is one visit; two people\'s own visits are two', () => {
+    const v = (id, rep, o) => Object.assign({ id, date: '2026-10-08', rep, clinicId: 'c1' }, o);
+    const n = (l, who) => core.fieldVisitsOf(l, who).length;
+    const both = [v(1, 'A'), v(2, 'B', { withRep: 'A', orderTaken: true, orderTotal: 5 })];
+    assert.deepEqual([n(both), n(both, 'A'), n(both, 'B'), n(both, ['A', 'B'])], [1, 1, 1, 1]);
+    assert.equal(core.fieldVisitsOf(both)[0].orderTaken, true);
+    assert.equal(n([v(1, 'A'), v(2, 'B')]), 2);
+    assert.equal(n([v(1, 'A', { ts: 1e12 }), v(2, 'B', { withRep: 'A', ts: 1e12 + 5 * 3600000 })], 'A'), 2); // her own visit in the morning, a joint one later
+    assert.equal(n([v(1, 'A', { callOnly: true }), v(2, 'A', { orderOnly: true }), v(3, 'A')]), 1);
+  });
+  test('dedupeVisits: a double tap is one visit, a second visit the same day is another', () => {
+    const v = (id, ts) => ({ id, ts, date: '2026-10-08', rep: 'A', clinicId: 'c1' });
+    assert.equal(core.dedupeVisits([v(1, 1e12), v(2, 1e12 + 5000)]).unique.length, 1);
+    assert.equal(core.dedupeVisits([v(1, 1e12), v(2, 1e12 + 3 * 3600000)]).unique.length, 2);
+    assert.equal(core.dedupeVisits([v(1), v(2)]).unique.length, 1);
+  });
+  test('wholeMonthOf names a whole month only', () => {
+    assert.equal(core.wholeMonthOf('2026-02-01', '2026-02-28'), '2026-02');
+    assert.equal(core.wholeMonthOf('2028-02-01', '2028-02-28'), null);
+    assert.equal(core.wholeMonthOf('2026-09-01', '2026-10-31'), null);
+  });
+});
+
+describe('an order and its invoice (the owner\'s rule of 22 Dec: the sale is the invoice, the order is the visit\'s result)', () => {
+  const A = 'Mariam', SMN = 'Mariam Example', prods = [{ id: 'p1', name: 'Sonicare 4300', brand: 'Philips' }, { id: 'p2', name: 'Ortho Strip', brand: 'Intensiv' }];
+  const clinics = [{ id: 'c1', name: 'Amber Dental', rep: A, cls: 'A' }, { id: 'c2', name: 'Birch Dental', rep: A, cls: 'B' }];
+  const line = (d, doc, cust, prod, brand, net, type) => [d, doc, type || 0, prod, 1, net, net, 0, SMN, brand, cust, 'Clinics', 0, ''];
+  const order = (id, date, clinicId, pids, o) => Object.assign({ id, date, ts: Date.parse(date + 'T10:00:00'), rep: A, clinicId, orderTaken: true, orderTotal: 100, orders: [{ items: pids.map(p => ({ productId: p, qty: 1 })) }] }, o);
+  const run = (visits, rows, o) => core.orderInvoices({ today: (o && o.today) || '2026-11-30', visits, clinics, erpMap: {}, products: prods,
+    erpSales: { periods: [{ id: 'x', from: '2026-10-01', to: (o && o.to) || '2026-11-30', repMap: { [SMN]: A }, rows }] } }, o);
+  const by = l => Object.fromEntries(l.map(x => [x.id, x]));
+  test('the invoice of the same clinic and product within 30 days is the order\'s, to the fils', () => {
+    const l = by(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-10-04', 'S0', 'Amber Dental', 'Sonicare 4300', 'Philips', 9), line('2026-10-08', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 71.345), line('2026-10-08', 'S9', 'Birch Dental', 'Sonicare 4300', 'Philips', 5)]));
+    assert.deepEqual([l.a.status, l.a.net, l.a.days, l.a.docs.map(d => d.doc), l.a.docs[0].by], ['invoiced', 71.345, 3, ['S1'], 'product']);
+  });
+  test('day 30 counts, day 31 does not; a return or a free line is no invoice', () => {
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-11-04', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 50)])[0].status, 'invoiced');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-11-05', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 50)])[0].status, 'none');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [line('2026-10-06', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', -50, 1), line('2026-10-06', 'S2', 'Amber Dental', 'Sonicare 4300', 'Philips', 0)])[0].status, 'none');
+  });
+  test('waiting while the days run or the files do not cover them; "none" only when they do', () => {
+    assert.equal(run([order('a', '2026-11-20', 'c1', ['p1'])], [])[0].status, 'waiting');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [], { to: '2026-10-20' })[0].status, 'waiting');
+    assert.equal(run([order('a', '2026-10-05', 'c1', ['p1'])], [])[0].status, 'none');
+  });
+  test('an invoice belongs to one order: its product before its brand, the order without one first, then the latest', () => {
+    const l = by(run([order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-10', 'c1', ['p2']), order('c', '2026-10-12', 'c1', ['p1'])],
+      [line('2026-10-13', 'S1', 'Amber Dental', 'Ortho Strip', 'Intensiv', 10), line('2026-10-13', 'S2', 'Amber Dental', 'Sonicare 4300', 'Philips', 20), line('2026-10-14', 'S3', 'Amber Dental', 'Sonicare 4300', 'Philips', 30)]));
+    assert.deepEqual(['a', 'b', 'c'].map(k => l[k].docs.map(d => d.doc).join()), ['S3', 'S1', 'S2']);
+  });
+  test('another product of the brand is "by brand"; another brand is not the order\'s invoice', () => {
+    const r = [line('2026-10-08', 'S1', 'Amber Dental', 'Brush heads', 'Philips', 10), line('2026-10-08', 'S2', 'Birch Dental', 'Floss', 'TePe', 10)];
+    const l = by(run([order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-05', 'c2', ['p1'])], r));
+    assert.deepEqual([l.a.docs[0].by, l.b.status], ['brand', 'none']);
+  });
+  test('an order of any age is read: items on the orders, an older list, an older {product: quantity}, nothing at all', () => {
+    const rows = [line('2026-10-08', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 10)];
+    [{ orders: [{ items: [{ productId: 'p1', qty: 2 }] }] }, { orders: [], orderItems: [{ productId: 'p1', qty: 2 }] }, { orders: undefined, orderItems: { p1: 2, p2: 0 } }].forEach(o =>
+      assert.equal(run([Object.assign(order('a', '2026-10-05', 'c1', []), { orders: undefined }, o)], rows)[0].docs.length, 1, JSON.stringify(o)));
+    [{ orders: undefined }, { orders: null, orderItems: null }, { orders: [null, {}] }].forEach(o => assert.equal(run([Object.assign(order('a', '2026-10-05', 'c1', []), o)], rows)[0].status, 'none'));
+  });
+  test('the funnel: led field visits, those that ordered, those invoiced — a phone order and a double tap stay out, the parts add up', () => {
+    const v = (id, date, o) => Object.assign({ id, date, ts: Date.parse(date + 'T10:00:00'), rep: A, clinicId: 'c1' }, o);
+    const visits = [order('a', '2026-10-05', 'c1', ['p1']), order('b', '2026-10-06', 'c2', ['p1']), order('w', '2026-11-25', 'c2', ['p1']), order('ph', '2026-10-07', 'c1', ['p1'], { orderOnly: true }), v('n', '2026-10-08'), v('n2', '2026-10-08', { ts: Date.parse('2026-10-08T10:00:03') })];
+    const f = core.orderFunnel({ today: '2026-11-30', visits, clinics, erpMap: {}, products: prods, erpSales: { periods: [{ id: 'x', from: '2026-10-01', to: '2026-11-30', repMap: { [SMN]: A }, rows: [line('2026-10-06', 'S1', 'Amber Dental', 'Sonicare 4300', 'Philips', 5.005)] }] } }, { rep: A });
+    assert.equal(f.visits, 4); assert.equal(f.orders, 3); assert.equal(f.invoiced + f.waiting + f.none, f.orders); assert.equal(f.conversion, 75); assert.equal(f.waiting, 1);
   });
 });

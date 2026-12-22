@@ -727,7 +727,7 @@ function msT(s){ return `<span>${s}</span>`; }                                  
 // A number as it is. A negative keeps its minus before its digits in the Arabic screen too (a left-to-right
 // isolate): right to left, a bare "-14%" reads "14%-".
 function msN(x){ const s = String(x); return /(^|[\s(=])-\d/.test(s) ? `<span data-notr dir="ltr">${s}</span>` : `<span data-notr>${s}</span>`; }
-function msKd(n){ const x = Number(n) || 0, s = UMCore.groupThousands(x.toFixed(2)); return `<span class="ms-m">${x < 0 ? `<span data-notr dir="ltr">${s}</span>` : s} <span>KD</span></span>`; }  // money(): "12,989.00 KD" (grouped), the currency its own word (د.ك in Arabic)
+function msKd(n){ const x = Number(n) || 0, s = UMCore.groupThousands(x.toFixed(3)); return `<span class="ms-m">${x < 0 ? `<span data-notr dir="ltr">${s}</span>` : s} <span>KD</span></span>`; }  // money(): "12,989.00 KD" (grouped), the currency its own word (د.ك in Arabic)
 function msPct(p){ return p == null ? '—' : msN(p + '%'); }
 function msNames(list){ return (list || []).map(msWho).join(uiLang === 'ar' ? '، ' : ', '); }   // "Mariam, Renova" — «مريم، رانوفا»
 // The month's figures could not be worked out (execDashboard threw: odd data, an older cached core.js): said, never "Calculating…" for ever.
@@ -1041,7 +1041,7 @@ function msPersonMonth(r, mtd, closed, sig){
 }
 // field visits of the month (no calls, no phone orders); a joint visit counts for both people — the card's "Visits n/m"
 // (month: the month just closed, all of it)
-function msFieldVisits(r, month){ const mm = month || msMonth(), m0 = mm + '-01', t = month ? monthEndOf(month) : todayStr(); return visits.filter(v => isFieldVisit(v) && UMCore.repWasThere(v, r) && v.date >= m0 && v.date <= t).length; }
+function msFieldVisits(r, month){ const mm = month || msMonth(), m0 = mm + '-01', t = month ? monthEndOf(month) : todayStr(); return UMCore.fieldVisitsOf(visits.filter(v => v && v.date >= m0 && v.date <= t), r).length; }
 
 // ---- drawing ----
 // The parts that follow the figures (heading, cards, rows); the lists below
@@ -1113,7 +1113,7 @@ function msPrevHTML(v, P, sig){
   try{ Q = msPeople(vp, sig); }catch(e){ console.error('main screen: the month just closed', e); return ''; }
   const meas = Q.filter(p => p.measured);
   if(!meas.length) return '';
-  const r2 = n => Math.round(n * 100) / 100;
+  const r2 = n => Math.round(n * 1000) / 1000;
   const pair = meas.filter(p => p.goal), ach = r2(pair.reduce((a, p) => a + p.bm.amount, 0)), goal = r2(pair.reduce((a, p) => a + p.goal, 0));
   const all = r2(meas.reduce((a, p) => a + p.bm.amount, 0)), pct = goal > 0 ? Math.round(ach / goal * 100) : null;
   const cs = goal > 0 ? msClosedOf(ach, goal, pair, pm) : null, team = v.kind === 'team', own = v.kind === 'person' && v.own;
@@ -1155,10 +1155,13 @@ function msSourceLine(v, P){
 // achievement — what its %, remaining and per working day are worked out for). Its amount is theirs, its target
 // theirs; someone selling with no target is said on a line of their own with the amount, the team's whole figure
 // beside it; someone with a target and no sales figure is named. With no target at all, the amount is everyone's
-// month figure, with no percentage. Amounts as the picture writes them: whole KWD with thousands separators (the ⓘ
-// and the leaderboard's details keep the fils); the ring's % to one decimal (execDashboard's pct1).
+// month figure, with no percentage. The target is whole KWD; invoiced, remaining and a day are to the fils; the ring's % to one decimal (execDashboard's pct1).
 function msWhole(n){ const x = Math.round(Number(n) || 0); return x < 0 ? `<span data-notr dir="ltr">${'-' + Math.abs(x).toLocaleString('en-US')}</span>` : `<span data-notr>${x.toLocaleString('en-US')}</span>`; }
 function msKwd(n){ return `${msWhole(n)} <small>${msT('KWD')}</small>`; }
+// What was invoiced, what is left and what is needed a day: to the fils (the owner, 22 Dec), the fils small beside the dinars.
+function msFils(n){ return `${msFilsN(n)} <small>${msT('KWD')}</small>`; }
+function msFilsN(n){ const x = Number(n) || 0, [k, f] = UMCore.groupThousands(Math.abs(x).toFixed(3)).split('.');
+  return `<span data-notr dir="ltr">${x < 0 && +(k + '.' + f).replace(/,/g, '') ? '-' : ''}${k}<span class="ms-fr">.${f}</span></span>`; }
 // a label whose English word means something else elsewhere in the app (the dictionary is one entry per English string)
 function msLab(en, ar){ return uiLang === 'ar' ? `<span data-notr>${ar}</span>` : `<span>${en}</span>`; }
 // the yellow calendar of the picture (a flat icon, drawn here: its colours are its own)
@@ -1172,7 +1175,7 @@ function msHeroDeco(){
 function msHeroHTML(v, m, P, tt){
   const team = v.kind === 'team', own = v.kind === 'person' && v.own;
   const D = m && msOf(m.D);
-  const r2 = n => Math.round(n * 100) / 100;
+  const r2 = n => Math.round(n * 1000) / 1000;
   // the month figures: bestMonthRevenue per person; the team = the sum over the people shown
   const meas = P.filter(p => p.measured), all = meas.length ? r2(meas.reduce((s, p) => s + p.bm.amount, 0)) : null;
   const pair = meas.filter(p => p.goal), noT = meas.filter(p => !p.goal), unmeas = P.filter(p => p.goal && !p.measured);
@@ -1201,7 +1204,7 @@ function msHeroHTML(v, m, P, tt){
     + `<circle class="trk" cx="95" cy="95" r="${R}" stroke-width="17"/>`
     + (f > 0 ? `<circle class="val" cx="95" cy="95" r="${R}" stroke-width="17" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 95 95)"/>` : '') + `</svg>`
     + `<div class="ms-rc"${pct == null ? '' : ` data-ms="achievement" data-value="${pct}"`}><strong>${pct == null ? '—' : msN(String(pct1) + '%')}</strong><span>${msT('Target Achieved')}</span></div></div>`;
-  const val = (k, n, cls) => n != null ? `<span class="ms-hv ${cls || ''}"${k ? ` data-ms="${k}" data-value="${n}"` : ''}>${msKwd(n)}</span>` : `<span class="ms-hv none ${cls || ''}"${k ? ` data-ms="${k}" data-value=""` : ''}>—</span>`;
+  const val = (k, n, cls) => n != null ? `<span class="ms-hv ${cls || ''}"${k ? ` data-ms="${k}" data-value="${n}"` : ''}>${msFils(n)}</span>` : `<span class="ms-hv none ${cls || ''}"${k ? ` data-ms="${k}" data-value=""` : ''}>—</span>`;
   const left = wd.left != null ? wd.left : null;
   const remaining = D && D.remaining != null ? D.remaining : null, perDay = D && Pd.amount != null ? Pd.amount : null;
   // the days line: the working days (Sun–Thu) left after the day the files reach — what "Daily Required" divides by
@@ -1210,16 +1213,16 @@ function msHeroHTML(v, m, P, tt){
   const perNone = closed && D ? (remaining === 0 ? 'Target reached' : null) : D && A.pct != null && perDay == null ? (remaining === 0 ? 'Target reached' : remaining > 0 && left === 0 ? 'no working day left' : null) : null;
   const m1 = `<div class="ms-hcol m1">
       <span class="ms-hl htgt">${msT(team && pair.length && unmeas.length ? 'Target of the people with a sales figure' : 'Monthly Target')}</span>${goal > 0 ? `<span class="ms-hv htgt" data-ms="of-target" data-value="${goal}">${msKwd(goal)}</span>` : `<span class="ms-hv htgt none" data-ms="of-target" data-value="">—</span>`}
-      <span class="ms-hl hach">${closed ? msLab('Achieved', 'المحقق في الشهر') : msLab('Achieved', 'المحقق منذ بداية الشهر')}</span>${amount != null ? `<span class="ms-hv hach" data-ms="sales" data-value="${amount}">${msKwd(amount)}</span>` : `<span class="ms-hv hach none" data-ms="sales" data-value="">—</span>`}
+      <span class="ms-hl hach">${closed ? msLab('Achieved', 'المحقق في الشهر') : msLab('Achieved', 'المحقق منذ بداية الشهر')}</span>${amount != null ? `<span class="ms-hv hach" data-ms="sales" data-value="${amount}">${msFils(amount)}</span>` : `<span class="ms-hv hach none" data-ms="sales" data-value="">—</span>`}
       <div class="ms-hbar" role="img" aria-label="${esc(pct == null ? '—' : pct1 + '%')}"><i style="width:${pct == null ? 0 : Math.max(0, Math.min(100, pct1))}%;"></i></div>
       <div class="ms-hrem">${val('', remaining)}<span class="ms-hl">${msT('Remaining')}</span></div>
     </div>`;
   const m2 = `<div class="ms-hcol m2">
       <span class="ms-hl">${msT('Remaining')}</span>${val('remaining', remaining)}
       <div class="ms-hdays">${msCalY()}<span>${daysTx || '—'}</span></div>
-      <span class="ms-hl hdr">${msT('Daily Required')}</span>${perDay != null ? `<span class="ms-hv" data-ms="perday" data-value="${perDay}">${msKwd(perDay)}</span>` : `<span class="ms-hv none" data-ms="perday" data-value="">—${perNone ? ` <small>${msT(perNone)}</small>` : ''}</span>`}
+      <span class="ms-hl hdr">${msT('Daily Required')}</span>${perDay != null ? `<span class="ms-hv" data-ms="perday" data-value="${perDay}">${msFils(perDay)}</span>` : `<span class="ms-hv none" data-ms="perday" data-value="">—${perNone ? ` <small>${msT(perNone)}</small>` : ''}</span>`}
     </div>`;
-  const foot = `<div class="ms-hfoot"><span class="ms-hd">${msCalY()}<span>${daysTx || '—'}</span></span><span class="ms-hd">${I('clock')}<span>${perDay != null ? `${msWhole(perDay)} ${msT('KWD / Day')}` : '—'}</span></span></div>`;
+  const foot = `<div class="ms-hfoot"><span class="ms-hd">${msCalY()}<span>${daysTx || '—'}</span></span><span class="ms-hd">${I('clock')}<span>${perDay != null ? `${msFilsN(perDay)} ${msT('KWD / Day')}` : '—'}</span></span></div>`;
   // the pace in words, for a screen reader (the pace card below the picture shows it): one word per state (MS_PILL)
   const paceTx = cs ? `<span class="sr"><span class="ms-pill ${cs.tone}" data-ms="pace" data-value="${cs.word}">${msT(MS_CLOSED[cs.word])}</span></span>`
     : pace ? `<span class="sr">${exp != null ? `<span>${msT('expected by')} ${msDate(wd.asOf)}: ${msPct(exp)}</span> ` : ''}<span class="ms-pill ${MS_PILL[pace][0]}" data-ms="pace" data-value="${pace}">${msT(MS_PILL[pace][1])}</span></span>` : '';
@@ -1231,7 +1234,7 @@ function msHeroHTML(v, m, P, tt){
 function msFcNote(D){
   const A = msOf(D && D.achievement) || {}, F = msOf(D && D.forecast);
   if(!F || F.closed || A.pct == null || F.forTarget == null || !(A.target > 0)) return '';
-  const diff = Math.round((F.forTarget - A.target) * 100) / 100;
+  const diff = Math.round((F.forTarget - A.target) * 1000) / 1000;
   return `<div class="ms-fcnote">${I('trend')}<span><span>${msT('At the current pace:')}</span> <b>${msKd(Math.abs(diff))}</b> <span>${msT(diff >= 0 ? 'above the target' : 'short of the target')}</span> · <span>${msT('an estimate, not a result')}</span></span></div>`;
 }
 
@@ -1295,13 +1298,13 @@ function renderTargetCard(v, m, P, sig){
     const tail = `${extra}${oneSrc ? '' : `<div class="ms-fine">Achieved: ${esc(p.bm.src)} · target: DSR</div>`}${oneStale ? '' : stale[i] ? `<div class="ms-fine">${stale[i]}</div>` : ''}`;
     if(p.goal){
       const st = p.measured && !closed ? msPace(p.bm.amount, p.goal, p.wd.done, p.wd.total) : null, cs = p.measured && closed ? msClosedOf(p.bm.amount, p.goal, [p], closed) : null;
-      return head(p.pct, lbBar(p.pct), p.measured ? msKwd(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> <span data-notr>${p.pct}%</span> ${msKd(p.bm.amount)} <span>of</span> ${msKd(p.goal)} · <span>${cs ? MS_CLOSED[cs.word] : st ? MS_STATE[st] : closed ? 'no sales figure' : 'no figure yet'}</span>${t.visits > 0 ? ` · <span style="white-space:nowrap;">Visits ${vN}/${t.visits} (${Math.round(vN / t.visits * 100)}%)</span>` : ''}</div>${tail}</div></div>`;
+      return head(p.pct, lbBar(p.pct), p.measured ? msFils(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> <span data-notr>${p.pct}%</span> ${msKd(p.bm.amount)} <span>of</span> ${msKd(p.goal)} · <span>${cs ? MS_CLOSED[cs.word] : st ? MS_STATE[st] : closed ? 'no sales figure' : 'no figure yet'}</span>${t.visits > 0 ? ` · <span style="white-space:nowrap;">Visits ${vN}/${t.visits} (${Math.round(vN / t.visits * 100)}%)</span>` : ''}</div>${tail}</div></div>`;
     }
     if(t.visits > 0){                                   // a visits-only target still deserves its row — and its sales, which the team figure counts
       const vp = Math.round(vN / t.visits * 100);
-      return head(vp, lbBar(vp), p.measured ? msKwd(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> <span data-notr>${vp}%</span> ${p.measured ? `${msKd(p.bm.amount)} · ` : ''}<span>Visits ${vN} of ${t.visits} this month</span> · <span>no sales target set</span></div>${extra}</div></div>`;
+      return head(vp, lbBar(vp), p.measured ? msFils(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> <span data-notr>${vp}%</span> ${p.measured ? `${msKd(p.bm.amount)} · ` : ''}<span>Visits ${vN} of ${t.visits} this month</span> · <span>no sales target set</span></div>${extra}</div></div>`;
     }
-    return head(null, '<div class="bar none" aria-hidden="true"></div>', p.measured ? msKwd(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> ${p.measured ? `${msKd(p.bm.amount)} · ` : ''}<span>no sales target set</span></div>${extra}</div></div>`;
+    return head(null, '<div class="bar none" aria-hidden="true"></div>', p.measured ? msFils(p.bm.amount) : '—') + `<div class="det"><div class="s"><span>${msWho(r)}</span> ${p.measured ? `${msKd(p.bm.amount)} · ` : ''}<span>no sales target set</span></div>${extra}</div></div>`;
   });
   const tt = msTeamTotal(v, P, sig), withGoal = P.filter(p => p.goal);
   let teamRow = '';
@@ -1437,7 +1440,7 @@ function msAdvisorHTML(v, m){
   else if(v.closed) lead = `<span data-notr>${esc(msMonthName(v.month))}</span> · ${msT(A.pct == null ? (D.sales && D.sales.measured ? 'No sales target on file for this month' : 'No sales figure for this month') : D.remaining === 0 ? 'The target was reached.' : 'The target was not reached.')}`;   // a month that is over (v131)
   else if(A.pct == null) lead = msT(D.sales && D.sales.measured ? 'No sales target on file for this month' : 'No sales figure for this month yet.');
   else if(D.remaining === 0) lead = msT(team ? 'The team target is reached this month.' : own ? 'Your target is reached this month.' : 'The target is reached this month.');
-  else if(Pd.amount != null) lead = `<span>${msT('You need')}</span> <b>${msKwd(Pd.amount)}</b> <span>${msT(team ? 'in daily sales to reach the team target.' : own ? 'in daily sales to reach your target.' : 'in daily sales to reach the target.')}</span>`;
+  else if(Pd.amount != null) lead = `<span>${msT('You need')}</span> <b>${msFils(Pd.amount)}</b> <span>${msT(team ? 'in daily sales to reach the team target.' : own ? 'in daily sales to reach your target.' : 'in daily sales to reach the target.')}</span>`;
   else lead = msT('No working day left this month.');
   const second = due.length ? msT(due.length === 1 ? (over ? 'One clinic has a follow-up overdue.' : 'One clinic has a follow-up due today.') : over ? `${due.length} clinics have follow-ups due (${over} overdue).` : `${due.length} clinics have follow-ups due today.`)
     : m && m.coach ? `${msT('Sales coach')}: ${msT(m.coach.title)}` : msT('No follow-ups due — all caught up.');
@@ -1918,7 +1921,7 @@ function msHow(id){
   const sig = msSig(v), m = msModelFor(v, sig), D = m && msOf(m.D);
   const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
   const sec = (t, src, formula, view) => `<h4>${msT(t)}</h4><div><b>${msT('Source')}:</b> ${msT(src)}</div>${formula ? `<div><b>${msT('Formula')}:</b> ${msT(formula)}</div>` : ''}${view ? `<div style="margin-top:4px;">${view}</div>` : ''}`;
-  const f2 = n => UMCore.groupThousands((Number(n) || 0).toFixed(2));   // the sums are written as the amounts are shown
+  const f2 = n => UMCore.groupThousands((Number(n) || 0).toFixed(3));   // the sums are written as the amounts are shown
   const dayOf = s => parseInt(String(s || '').slice(8, 10), 10) || '';
   const GROWTH = 'Growth % = (this month − the earlier month on the same days) ÷ the earlier month × 100. From nothing to something is said as "from zero", never as a percentage.';
   // against an earlier month, with this view's numbers: whose this month is, the earlier month (person by person when

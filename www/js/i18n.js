@@ -713,6 +713,11 @@
     'Sales (KD)': 'المبيعات (د.ك)',
     'Save monthly targets': 'حفظ الأهداف الشهرية',
     'Visits this week': 'زيارات هذا الأسبوع',
+    'Visits this month': 'زيارات هذا الشهر',
+    'Orders logged this month': 'طلبيات مسجلة هذا الشهر',
+    'Coverage this month': 'تغطية هذا الشهر',
+    'Everything done and still needed — this month': 'ما تم وما زال مطلوباً — هذا الشهر',
+    'Everything done and still needed — this quarter': 'ما تم وما زال مطلوباً — هذا الربع',
     'Visits 30 days': 'زيارات 30 يوم',
     'Sales 30 days': 'مبيعات 30 يوم',
     'Coverage 30 days': 'تغطية 30 يوم',
@@ -2068,6 +2073,13 @@
     'this month, the whole team': 'هذا الشهر، للفريق كله',
     'Conversion to an order': 'التحويل إلى طلبية',
     'Orders logged in the app': 'الطلبات المسجّلة بالتطبيق',
+    'From visit to invoice': 'من الزيارة إلى الفاتورة',
+    'From visits': 'من الزيارات',
+    'Waiting for the invoice': 'بانتظار الفاتورة',
+    'Orders with no invoice yet': 'طلبات لم تُفوتر بعد',
+    'Every order has its invoice.': 'كل الطلبات لها فواتير.',
+    'Sales — waiting for the ERP file': 'المبيعات — بانتظار ملف ERP',
+    'Orders saved with no value': 'طلبات محفوظة بلا قيمة',
     'Orders I logged in the app': 'طلبيات سجّلتها في التطبيق',
     'New customers': 'عملاء جدد',
     'not measured yet': 'لم يُحسب بعد',
@@ -3029,6 +3041,10 @@
     return String(t).split(', ').map(function (x) { return N[x] || x; }).join('، ');
   }
   var PATTERNS = [
+    [/^Invoiced ([\d,.]+) (?:KD|د\.ك) · (.+) · (.+)$/, function (m) { return 'فُوتر ' + m[1] + ' د.ك · ' + m[2] + ' · ' + m[3]; }],
+    [/^No invoice within (\d+) days$/, function (m) { return 'لا فاتورة خلال ' + m[1] + ' يومًا'; }],
+    [/^(\d+) waiting$/, function (m) { return m[1] + ' بانتظار الفاتورة'; }],
+    [/^(\d+) not invoiced$/, function (m) { return m[1] + ' لم تُفوتر'; }],
     // v128: English screens on an Arabic computer — text with figures or names that was written in Arabic in both languages
     // the sync bars and toasts (04-sync.js)
     [/^⚠️ The visits of (.+) did not load from the cloud$/, function (m) { return '⚠️ زيارات ' + m[1].split(', ').join('، ') + ' لم تُحمَّل من السحابة'; }],

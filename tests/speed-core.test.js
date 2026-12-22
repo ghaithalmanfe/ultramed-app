@@ -86,14 +86,14 @@ test('speed (v126): unitSellPlan over lines indexed per brand = the plan worked 
       const a = stats[pn] || (stats[pn] = { q: 0, v: 0, mine: false }); a.q += r.qty; a.v += r.net; if(mine) a.mine = true;
     });
     add(opts.clinicRows, true); add(opts.allRows, false);
-    let cands = Object.keys(stats).map(pn => ({ product: pn, price: Math.round(stats[pn].v / stats[pn].q * 100) / 100, popularity: stats[pn].q, mine: stats[pn].mine })).filter(x => x.price > 0);
+    let cands = Object.keys(stats).map(pn => ({ product: pn, price: Math.round(stats[pn].v / stats[pn].q * 1000) / 1000, popularity: stats[pn].q, mine: stats[pn].mine })).filter(x => x.price > 0);
     cands.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || b.popularity - a.popularity);
     if(!cands.length) cands = (opts.products || []).filter(pr => U.normBrand(pr.brand) === target && pr.price > 0).slice(0, 2).map(pr => ({ product: pr.name, price: pr.price, popularity: 0, mine: false }));
     if(!cands.length) return [];
     let chosen = cands.slice(0, 3);
     if(gap < chosen[0].price * 1.5) chosen = [chosen[0]];
     const popSum = chosen.reduce((s2, c) => s2 + Math.max(1, c.popularity), 0);
-    return chosen.map(c => { const share = gap * Math.max(1, c.popularity) / popSum, units = Math.max(1, Math.ceil(share / c.price)); return { product: c.product, price: c.price, units, amount: Math.round(units * c.price * 100) / 100, mine: c.mine }; });
+    return chosen.map(c => { const share = gap * Math.max(1, c.popularity) / popSum, units = Math.max(1, Math.ceil(share / c.price)); return { product: c.product, price: c.price, units, amount: Math.round(units * c.price * 1000) / 1000, mine: c.mine }; });
   };
   const products = parse(F.docs.products);
   const byClinic = {};

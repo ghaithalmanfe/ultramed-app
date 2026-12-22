@@ -51,7 +51,7 @@ const NOTES = ['Discussed the new range', 'Left samples at reception', 'Doctor b
 function rng(seed){ let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const pad = n => String(n).padStart(2, '0');
 const r3 = x => Math.round(x * 1000) / 1000;
-const r2 = x => Math.round(x * 100) / 100;
+const r2 = x => Math.round(x * 1000) / 1000;
 function daysOf(month, last){
   const [y, m] = month.split('-').map(Number), n = last || new Date(y, m, 0).getDate(), out = [];
   for(let d = 1; d <= n; d++){ const iso = month + '-' + pad(d); const dow = new Date(iso + 'T00:00:00').getDay(); out.push({ iso, work: dow !== 5 && dow !== 6 }); }
