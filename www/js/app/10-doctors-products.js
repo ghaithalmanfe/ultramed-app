@@ -1630,7 +1630,8 @@ function renderClinicAnalysis(){
 
   const bm = officialRevenue(rep);
   const goal = t.revenue || Object.values(brandTargets).reduce((a,b2)=>a+b2,0);
-  const daysLeft = UMCore.workingDaysBetween(today, today.slice(0,7)+'-'+String(getMonthDates(today).length).padStart(2,'0'));
+  // the home card's count: the working days after the last day the sales files cover
+  const daysLeft = UMCore.targetPace(goal, bm.amount || 0, today, bm.asOf || today).daysLeft;
   const shown = cards.filter(cd=>!q || cd.label.toLowerCase().includes(q)).sort((a,b2)=>b2.gap-a.gap);
   const covered = cards.filter(cd=>cd.act>0.005).length;
 
@@ -2124,8 +2125,7 @@ function erpWindowStats(from, to, repFilter){
   return { byClinic, invoices: Object.keys(docs).length, net: Math.round(net*100)/100 };
 }
 function renderCoverageBoard(){
-  const d = new Date(); d.setDate(d.getDate() - covDays);
-  const from = UMCore.localDateStr(d), to = todayStr();
+  const { from, to } = UMCore.periodBounds(covDays, todayStr());
   const cov = UMCore.clinicCoverage({ from, to, today: to, repFilter: covRep, visits, clinics, dayPlans });
   const ew = erpWindowStats(from, to, covRep);
   const covMtd = erpMtdMap(); // one pass of the month's lines for the coach and the targets it reads (v126 speed)
@@ -2186,12 +2186,12 @@ function renderCoverageBoard(){
     </div>`);
   showModal(`
     <h3 style="margin-top:0;" data-wide data-sections data-grid>${I('clipboard')} Coverage review</h3>
-    <div style="color:var(--muted); font-size:12.5px; margin-bottom:10px;">Everything done and still needed — last ${covDays} days${covRep!=='all'?' · '+esc(covRep):''}</div>
+    <div style="color:var(--muted); font-size:12.5px; margin-bottom:10px;">Everything done and still needed — ${covDays===30?'this month':covDays===90?'this quarter':'last 7 days'}${covRep!=='all'?' · '+esc(covRep):''}</div>
     ${repChips}
     <div class="chip-row" style="margin-bottom:12px;">
       <div class="chip small ${covDays===7?'on':''}" onclick="setCovDays(7)">7 days</div>
-      <div class="chip small ${covDays===30?'on':''}" onclick="setCovDays(30)">30 days</div>
-      <div class="chip small ${covDays===90?'on':''}" onclick="setCovDays(90)">90 days</div>
+      <div class="chip small ${covDays===30?'on':''}" onclick="setCovDays(30)">This month</div>
+      <div class="chip small ${covDays===90?'on':''}" onclick="setCovDays(90)">This quarter</div>
     </div>
     <div class="ins-grid cov-figs">
       ${tile(cov.stats.visitedCount + '/' + cov.stats.totalClinics, 'Clinics covered (' + cov.stats.coveragePct + '%)')}

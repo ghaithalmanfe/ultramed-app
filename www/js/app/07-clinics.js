@@ -27,7 +27,7 @@ function clinicStats(c, vs){
   const rev = vs.reduce((a,v)=>a+(v.orderTotal||0),0);
   const disc = vs.reduce((a,v)=>a+(v.orderDiscount||0),0);
   const last = field.length? field.map(v=>v.date).sort().slice(-1)[0] : null;
-  return {visits:field.length, calls:vs.filter(v=>v.callOnly).length, orders:orders.length, rev, disc, last,
+  return {visits:field.length, calls:vs.filter(v=>v.callOnly).length, orders:orders.length, visitOrders:field.filter(v=>v.orderTaken).length, rev, disc, last,
     daysSince: last? daysBetween(last, todayStr()) : null,
     conv: field.length? Math.round(field.filter(v=>v.orderTaken).length/field.length*100):0,
     docs:(c.doctors||[]).length};
@@ -227,6 +227,7 @@ function renderClinicDash(){
   const totRev = stats.reduce((a,x)=>a+x.s.rev,0);
   const totVisits = stats.reduce((a,x)=>a+x.s.visits,0);
   const totOrders = stats.reduce((a,x)=>a+x.s.orders,0);
+  const totVisitOrders = stats.reduce((a,x)=>a+x.s.visitOrders,0); // the rate counts visits that ordered, never phone orders
   const totDisc = stats.reduce((a,x)=>a+x.s.disc,0);
   const active = stats.filter(x=>x.s.visits>0).length;
   const totDocs = stats.reduce((a,x)=>a+x.s.docs,0);
@@ -264,7 +265,7 @@ function renderClinicDash(){
     <div class="k"><div class="ki">${I('building')}</div><div class="kn">${pool.length}</div><div class="kl">Active clinics</div></div>
     <div class="k"><div class="ki">${I('chart')}</div><div class="kn">${money(totRev)}</div><div class="kl">Orders logged in visits · all time</div></div>
     <div class="k"><div class="ki">${I('calendar')}</div><div class="kn">${totVisits}</div><div class="kl">Visits logged</div></div>
-    <div class="k"><div class="ki">${I('cart')}</div><div class="kn">${totOrders}</div><div class="kl">Orders \u00b7 ${totVisits?Math.round(totOrders/totVisits*100):0}% conv.</div></div>
+    <div class="k"><div class="ki">${I('cart')}</div><div class="kn">${totOrders}</div><div class="kl">Orders \u00b7 ${totVisits?Math.round(totVisitOrders/totVisits*100):0}% conv.</div></div>
     <div class="k"><div class="ki">${I('stethoscope')}</div><div class="kn">${totDocs}</div><div class="kl">Doctors on file</div></div>
     <div class="k"><div class="ki">${I('gift')}</div><div class="kn" style="color:var(--coral-ink);">${money(totDisc)}</div><div class="kl">Discount given</div></div>
   </div>

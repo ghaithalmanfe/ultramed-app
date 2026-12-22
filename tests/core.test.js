@@ -6255,3 +6255,30 @@ describe('a joint visit with several colleagues, and an event over several days 
     assert.equal(core.dedupeVisits(two).unique.length, 2);
   });
 });
+
+describe('a month runs from the 1st to its last day (owner\'s rule, every month)', () => {
+  test('periodBounds: months of 28, 29, 30 and 31 days, the quarter, the week', () => {
+    const b = core.periodBounds;
+    assert.deepEqual(b(30, '2026-10-08'), { from: '2026-10-01', to: '2026-10-08' });
+    ['2026-02-28', '2028-02-29', '2026-09-30', '2026-12-31', '2026-10-01'].forEach(d => assert.deepEqual(b(30, d), { from: d.slice(0, 8) + '01', to: d }));
+    assert.deepEqual(b(30, '2026-10-08', true), { from: '2026-09-01', to: '2026-09-08' });
+    assert.deepEqual(b(30, '2026-03-31', true), { from: '2026-02-01', to: '2026-02-28' });
+    assert.deepEqual(b(30, '2026-01-15', true), { from: '2025-12-01', to: '2025-12-15' });
+    assert.deepEqual(b(90, '2026-11-30'), { from: '2026-10-01', to: '2026-11-30' });
+    assert.deepEqual(b(90, '2026-05-31', true), { from: '2026-01-01', to: '2026-02-28' });
+    assert.deepEqual(b(7, '2026-10-08'), { from: '2026-10-02', to: '2026-10-08' });
+    assert.deepEqual(b(7, '2026-10-08', true), { from: '2026-09-25', to: '2026-10-01' });
+    assert.deepEqual(b(9999, '2026-10-08'), { from: null, to: null });
+  });
+  test('dedupeVisits: a double tap is one visit, a second visit the same day is another', () => {
+    const v = (id, ts) => ({ id, ts, date: '2026-10-08', rep: 'A', clinicId: 'c1' });
+    assert.equal(core.dedupeVisits([v(1, 1e12), v(2, 1e12 + 5000)]).unique.length, 1);
+    assert.equal(core.dedupeVisits([v(1, 1e12), v(2, 1e12 + 3 * 3600000)]).unique.length, 2);
+    assert.equal(core.dedupeVisits([v(1), v(2)]).unique.length, 1);
+  });
+  test('wholeMonthOf names a whole month only', () => {
+    assert.equal(core.wholeMonthOf('2026-02-01', '2026-02-28'), '2026-02');
+    assert.equal(core.wholeMonthOf('2028-02-01', '2028-02-28'), null);
+    assert.equal(core.wholeMonthOf('2026-09-01', '2026-10-31'), null);
+  });
+});

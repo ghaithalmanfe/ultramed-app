@@ -16,11 +16,32 @@ function toggleReportCustom(){
   const row = document.getElementById('repCustomRow');
   const show = row.style.display === 'none';
   row.style.display = show ? 'block' : 'none';
+  if(show) renderReportMonths();
   if(show && !document.getElementById('repFrom').value){
-    const d = new Date(); d.setDate(d.getDate()-30);
-    document.getElementById('repFrom').value = localDateStr(d);
+    document.getElementById('repFrom').value = todayStr().slice(0,7)+'-01';
     document.getElementById('repTo').value = todayStr();
   }
+}
+// Any month whole, the 1st to its last day: the months from the first visit or sales file on, newest first.
+function renderReportMonths(){
+  const el = document.getElementById('repMonths');
+  if(!el) return;
+  const firsts = visits.map(v=>v && v.date).concat(erpPeriods().map(p=>p.from)).filter(d=>/^20\d\d-\d\d/.test(d||'')).map(d=>d.slice(0,7));
+  const now = todayStr().slice(0,7), first = firsts.reduce((a,b)=>b<a?b:a, now);
+  const on = reportCustom && UMCore.wholeMonthOf(reportCustom.from, reportCustom.to), out = [];
+  for(let m = now; m >= first && out.length < 36; ){
+    out.push(`<div class="chip small ${on===m?'on':''}" onclick="pickReportMonth('${jsArg(m)}')">${esc(monthLabel(m))}</div>`);
+    const d = new Date(+m.slice(0,4), +m.slice(5,7)-2, 1); m = localDateStr(d).slice(0,7);
+  }
+  el.innerHTML = out.join('');
+}
+function pickReportMonth(m){
+  if(m === todayStr().slice(0,7)){ setReportRange(30); return; }
+  const days = getMonthDates(m+'-01');
+  document.getElementById('repFrom').value = days[0];
+  document.getElementById('repTo').value = days[days.length-1];
+  applyReportCustomRange();
+  renderReportMonths();
 }
 function applyReportCustomRange(){
   const from = document.getElementById('repFrom').value;
@@ -167,9 +188,7 @@ function openReportTools(){
 function reportRangeBounds(){
   if(reportCustom) return {from: reportCustom.from, to: reportCustom.to};
   if(reportRange===9999) return {from: null, to: null};
-  // "7 days" = today and the 6 days before it (whole days, inclusive)
-  const d = new Date(todayStr()+'T00:00:00'); d.setDate(d.getDate()-(reportRange-1));
-  return {from: UMCore.localDateStr(d), to: todayStr()};
+  return UMCore.periodBounds(reportRange, todayStr()); // a month = the 1st to its last day, the running one to today
 }
 // mtd (optional): the month's lines of everyone, worked out once by the Report's draw (renderReports, v126 speed)
 function renderCoach(mtd){
@@ -207,8 +226,10 @@ function renderReports(){
   renderCoach(mtd);
   let rv = reportVisitsBase();
   if(reportRepFilter !== 'all') rv = rv.filter(v=>v.rep===reportRepFilter);
-  document.getElementById('repVisits').textContent = rv.filter(isFieldVisit).length;
-  document.getElementById('repContacts').textContent = rv.reduce((s,v)=>s+UMCore.contactCount(v),0);
+  // a visit saved twice by a double tap is one visit, as in the scorecards and the management report
+  const fv = UMCore.dedupeVisits(rv.filter(isFieldVisit)).unique;
+  document.getElementById('repVisits').textContent = fv.length;
+  document.getElementById('repContacts').textContent = fv.reduce((s,v)=>s+UMCore.contactCount(v),0);
   document.getElementById('repOrders').textContent = rv.filter(v=>v.orderTaken).length;
   // One authoritative revenue number: ERP invoices when a period covers this
   // range, app-logged otherwise. The other source drops to a small note.
@@ -236,9 +257,10 @@ function renderReports(){
     const cmpBounds = reportRangeBounds();
     const rows = REPS.map(r=>{
       const rvr = base.filter(v=>v.rep===r);
-      return {rep:r, visits:rvr.length, revenue:rvr.reduce((s,v)=>s+(v.orderTotal||0),0),
-        erp: erpRevenueForRange(cmpBounds.from, cmpBounds.to, r), tgt: targetPct(r, mtd)};
+      return {rep:r, visits:UMCore.dedupeVisits(base.filter(v=>isFieldVisit(v) && UMCore.repWasThere(v, r))).unique.length, // everyone who was there, as in the scorecards revenue:rvr.reduce((s,v)=>s+(v.orderTotal||0),0),
+        erp: erpRevenueForRange(cmpBounds.from, cmpBounds.to, r), tgt: cmpBounds.to && cmpBounds.to < todayStr().slice(0,7)+'-01' ? null : targetPct(r, mtd)}; // the running month's target never beside an earlier month's sales
     });
+    const teamVisits = UMCore.dedupeVisits(base.filter(isFieldVisit)).unique.length; // a joint visit is one visit for the team
     const anyErp = rows.some(r=>r.erp != null);
     const anyTgt = rows.some(r=>r.tgt != null);
     const rowCls = 'compare-row ' + (anyErp && anyTgt ? 'c5' : (anyErp || anyTgt) ? 'c4' : '');
@@ -247,7 +269,7 @@ function renderReports(){
     const pc = (name, v, logged, erp, tgt, team) => `<div class="cmp-card${team ? ' team' : ''}"><div class="cmp-n">${name}</div><div class="cmp-g">
       <span><span>Visits</span><b>${v}</b></span><span><span>Logged</span><b>${logged}</b></span>${anyErp ? `<span><span>ERP</span><b>${erp}</b></span>` : ''}${anyTgt ? `<span><span>Target</span><b>${tgt}</b></span>` : ''}</div></div>`;
     const phone = `<div class="cmp-cards">${rows.map(r => pc(esc(r.rep), r.visits, money(r.revenue), r.erp != null ? money(r.erp) : '—', r.tgt ? r.tgt.pct + '%' : '—')).join('')}${rows.length > 1
-      ? pc('<span>Team</span>', rows.reduce((s2, r) => s2 + r.visits, 0), money(rows.reduce((s2, r) => s2 + r.revenue, 0)), rows.some(r => r.erp != null) ? money(rows.reduce((s2, r) => s2 + (r.erp || 0), 0)) : '—', tt0 && tt0.pct != null ? tt0.pct + '%' : '—', true) : ''}</div>`;
+      ? pc('<span>Team</span>', teamVisits, money(rows.reduce((s2, r) => s2 + r.revenue, 0)), rows.some(r => r.erp != null) ? money(rows.reduce((s2, r) => s2 + (r.erp || 0), 0)) : '—', tt0 && tt0.pct != null ? tt0.pct + '%' : '—', true) : ''}</div>`;
     compareCard.innerHTML = phone + `<div class="cmp-table">
       <div class="${rowCls}" style="margin-bottom:8px;">
         <div class="h">Rep</div><div class="h">Visits</div><div class="h">Logged</div>${anyErp?'<div class="h">ERP</div>':''}${anyTgt?'<div class="h">Target</div>':''}
@@ -256,7 +278,7 @@ function renderReports(){
       ${rows.length>1?(()=>{ // team line: sums, and the team target % on the same official basis
         const tt = teamTargetTotal(rows.map(r => r.tgt ? { goal: r.tgt.target, ach: r.tgt.amount, asOf: r.tgt.asOf } : null)), ttP = tt.pct != null ? paceFor(tt.ach, tt.goal, tt.asOf) : null;
         const erpAny = rows.some(r=>r.erp!=null);
-        return `<div class="${rowCls}" style="padding:6px 0; border-top:2px solid var(--ink); font-weight:800;"><div>Team</div><div>${rows.reduce((s,r)=>s+r.visits,0)}</div><div>${money(rows.reduce((s,r)=>s+r.revenue,0))}</div>${anyErp?`<div>${erpAny?money(rows.reduce((s,r)=>s+(r.erp||0),0)):'—'}</div>`:''}${anyTgt?`<div style="color:${paceInk(ttP)};"${ttP ? ` data-pace="${ttP.state}"` : ''}>${tt.pct!=null?tt.pct+'%':'—'}</div>`:''}</div>`;
+        return `<div class="${rowCls}" style="padding:6px 0; border-top:2px solid var(--ink); font-weight:800;"><div>Team</div><div>${teamVisits}</div><div>${money(rows.reduce((s,r)=>s+r.revenue,0))}</div>${anyErp?`<div>${erpAny?money(rows.reduce((s,r)=>s+(r.erp||0),0)):'—'}</div>`:''}${anyTgt?`<div style="color:${paceInk(ttP)};"${ttP ? ` data-pace="${ttP.state}"` : ''}>${tt.pct!=null?tt.pct+'%':'—'}</div>`:''}</div>`;
       })():''}
     </div>`;
   } else {

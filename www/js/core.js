@@ -336,12 +336,33 @@
   function filterVisitsByRange(visits, from, to){
     return (visits || []).filter(v => inRange(v.date, from, to));
   }
+  // The one meaning of a report's period (the owner's rule: a month runs from the 1st to its last day, every month,
+  // whatever its length). days is the chips' value: 30 = the calendar month, 90 = the calendar quarter, 7 = today and
+  // the 6 days before it, 9999 = everything. The running month and quarter stop at today. prev: the same stretch of the
+  // month / quarter before (the 1st to the same day, never past that month's end), or the 7 days before.
+  function periodBounds(days, today, prev){
+    if(days === 9999) return { from: null, to: null };
+    var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1, d = +today.slice(8, 10);
+    if(days !== 30 && days !== 90){
+      var back = prev ? days : 0;
+      return { from: localDateStr(new Date(y, m, d - back - days + 1)), to: localDateStr(new Date(y, m, d - back)) };
+    }
+    var step = days === 30 ? 1 : 3, m0 = days === 30 ? m : m - m % 3;
+    if(!prev) return { from: localDateStr(new Date(y, m0, 1)), to: today };
+    var last = new Date(y, m - step + 1, 0).getDate();
+    return { from: localDateStr(new Date(y, m0 - step, 1)), to: localDateStr(new Date(y, m - step, Math.min(d, last))) };
+  }
+  // 'YYYY-MM' when from–to is exactly one whole calendar month, else null
+  function wholeMonthOf(from, to){
+    if(!from || !to || from.slice(8) !== '01' || from.slice(0, 7) !== to.slice(0, 7)) return null;
+    return +to.slice(8, 10) === new Date(+from.slice(0, 4), +from.slice(5, 7), 0).getDate() ? from.slice(0, 7) : null;
+  }
   // Everything that happened (or is scheduled) between two dates, filtered by
   // rep ('all' = everyone). data: {visits, clinics, tasks, events, dayPlans}
   function rangeSummary(from, to, repFilter, data){
     const wantRep = r => repFilter === 'all' || r === repFilter;
     const vis = filterVisitsByRange(data.visits, from, to).filter(v => wantRep(v.rep));
-    const fieldVisits = vis.filter(v => !v.orderOnly && !v.callOnly);
+    const fieldVisits = dedupeVisits(vis.filter(v => !v.orderOnly && !v.callOnly)).unique; // a double-tapped visit is one visit, as in the scorecard
     const calls = vis.filter(v => v.callOnly);
     const orders = vis.filter(v => v.orderTaken);
     const revenue = vis.reduce((s, v) => s + (v.orderTotal || 0), 0);
@@ -373,7 +394,7 @@
     return {
       totalActivity: vis.length, fieldVisits: fieldVisits.length, calls: calls.length,
       orders: orders.length, revenue, discount, contacts, clinicsCovered,
-      conversion: fieldVisits.length ? Math.round(orders.length / fieldVisits.length * 100) : 0,
+      conversion: fieldVisits.length ? Math.round(fieldVisits.filter(v => v.orderTaken).length / fieldVisits.length * 100) : 0, // phone orders are not visits that ordered
       planned, events: events.length, followUpsDue: followUpsDue.length, tasksDue: tasksDue.length,
       perRep: Object.values(byRep).sort((a, b) => b.revenue - a.revenue),
     };
@@ -4563,7 +4584,7 @@
     // person led that took an order ÷ the field visits she led (the Report
     // tab's rule: a joint visit's order is its leader's)
     var vis = (data.visits || []).filter(function(v){ return v && typeof v.date === 'string' && v.date >= from && v.date <= to; });
-    var field = vis.filter(function(v){ return isFieldVisit(v) && people.some(function(r){ return repWasThere(v, r); }); });
+    var field = dedupeVisits(vis.filter(function(v){ return isFieldVisit(v) && people.some(function(r){ return repWasThere(v, r); }); })).unique;
     var led = field.filter(function(v){ return inP(v.rep); });
     var ord = vis.filter(function(v){ return v.orderTaken && inP(v.rep); });
     var per = Object.create(null);
@@ -5879,8 +5900,11 @@
     (visits || []).forEach(function(v){
       var key = [v.date, v.rep, v.clinicId, v.callOnly ? 1 : 0, v.orderTotal || 0,
         (v.notes || ''), (v.orders || []).length, rxSig(visitRxLines(v))].join('|') + (v.eventId ? '|e:' + v.eventId : '');   // (v132: an event's day)
-      if(seen[key]){ dup++; return; }
-      seen[key] = 1; unique.push(v);
+      // a double tap = the same visit saved again within 10 minutes; a second real visit to a clinic that day counts
+      // (records without a time, from older versions, are compared by their content alone)
+      var t = Number(v.ts) || 0, prev = seen[key];
+      if(prev && prev.some(function(x){ return !t || !x || Math.abs(t - x) <= 600000; })){ dup++; return; }
+      (prev || (seen[key] = [])).push(t); unique.push(v);
     });
     return { unique: unique, dupCount: dup };
   }
@@ -8660,7 +8684,7 @@
     money, groupThousands, slugify, getWeekDates, getMonthDates, isWorkday, workingDaysBetween, followStatus, safeParse,
     csvEscape, orderGross, orderNet, orderTotals,
     computeScoreForVisits, computeRepScore, calcStreak, calendarDayItems, isFieldVisit, repWasThere, visitWith, isEventVisit, visitLabel, eventCheck, eventVisits, EVENT_MAX_DAYS: EVENT_MAX_DAYS, EVENT_BACK_DAYS: EVENT_BACK_DAYS,
-    inRange, filterVisitsByRange, rangeSummary, pctDelta, dormantClinics, missedPlans,
+    inRange, filterVisitsByRange, periodBounds, wholeMonthOf, rangeSummary, pctDelta, dormantClinics, missedPlans,
     contactCount, coachInsights,
     erpNum, erpDate, erpDateOrder, parseCsvText, detectErpColumns, parseErpCsv, parseErpPdfText,
     parseErpFile, levenshtein, guessRepMap, normClinicName, isErpChannel,

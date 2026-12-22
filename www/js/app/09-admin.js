@@ -150,12 +150,12 @@ function renderAdminStaff(){
 function adminTeamStatsHTML(){
   const today = todayStr();
   const wk = new Date(); wk.setDate(wk.getDate()-7);
-  const mo = new Date(); mo.setDate(mo.getDate()-30);
+  const mo = today.slice(0,7)+'-01';
   let html = '';
   REPS.forEach((r,ri)=>{
     const rVisits = visits.filter(v=>v.rep===r);
     const wkV = rVisits.filter(v=>new Date(v.date+'T00:00:00')>=wk);
-    const moV = rVisits.filter(v=>new Date(v.date+'T00:00:00')>=mo);
+    const moV = rVisits.filter(v=>v.date>=mo && v.date<=today);
     const moRev = moV.reduce((s,v)=>s+(v.orderTotal||0),0);
     const myClinics = clinics.filter(c=>c.rep===r && c.cls!=='Closed');
     const covered = new Set(moV.map(v=>v.clinicId)).size;
@@ -177,9 +177,9 @@ function adminTeamStatsHTML(){
       </div>
       <div class="kpi-grid" style="margin-bottom:0;">
         <div class="kpi"><div class="n">${wkV.length}</div><div class="l">Visits this week</div></div>
-        <div class="kpi"><div class="n">${moV.length}</div><div class="l">Visits 30 days</div></div>
-        <div class="kpi"><div class="n">${money(moRev)}</div><div class="l">Sales 30 days</div></div>
-        <div class="kpi"><div class="n">${coverage}%</div><div class="l">Coverage 30 days</div></div>
+        <div class="kpi"><div class="n">${moV.length}</div><div class="l">Visits this month</div></div>
+        <div class="kpi"><div class="n">${money(moRev)}</div><div class="l">Orders logged this month</div></div>
+        <div class="kpi"><div class="n">${coverage}%</div><div class="l">Coverage this month</div></div>
         <div class="kpi"><div class="n">${myClinics.length}</div><div class="l">Clinics assigned</div></div>
         <div class="kpi"><div class="n" style="${overdue?'color:var(--coral-ink);':''}">${overdue}</div><div class="l">Overdue follow-ups</div></div>
       </div>
@@ -477,8 +477,8 @@ function setVisitLogRange(days){
 function visitLogRows(){
   let rows = visibleVisits();
   if(visitLogRange!==9999){
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-visitLogRange);
-    rows = rows.filter(v=>new Date(v.date+'T00:00:00') >= cutoff);
+    const from = UMCore.periodBounds(visitLogRange, todayStr()).from;
+    rows = rows.filter(v=>v.date >= from);
   }
   const q = (document.getElementById('vlSearch')?.value||'').toLowerCase().trim();
   if(q){

@@ -6,11 +6,18 @@
 const BENCHMARKS_DEFAULTS = {coverage:75, priority:90, conversion:25, tasks:85};
 let BENCHMARKS = Object.assign({}, BENCHMARKS_DEFAULTS);
 function periodLabel(){
+  const wm = reportCustom && UMCore.wholeMonthOf(reportCustom.from, reportCustom.to);
+  if(wm) return monthLabel(wm);
   if(reportCustom) return `${fmtDate(reportCustom.from)} – ${fmtDate(reportCustom.to)}`;
   return reportRange===7?'This Week':reportRange===30?'This Month':reportRange===90?'This Quarter':'All Time';
 }
 function computeScoreForVisits(repName, visitList){ return UMCore.computeScoreForVisits(repName, visitList, clinics); }
 function computePrevPeriodScore(repName){
+  const wm = reportCustom && UMCore.wholeMonthOf(reportCustom.from, reportCustom.to);
+  if(wm){ // a whole month: against the whole month before it
+    const pm = getMonthDates(localDateStr(new Date(+wm.slice(0,4), +wm.slice(5,7)-2, 1)));
+    return computeScoreForVisits(repName, UMCore.filterVisitsByRange(visits, pm[0], pm[pm.length-1]));
+  }
   if(reportCustom){
     // Compare against the window of the same length immediately before "from".
     const len = daysBetween(reportCustom.from, reportCustom.to) + 1;
@@ -20,11 +27,8 @@ function computePrevPeriodScore(repName){
     return computeScoreForVisits(repName, prevVisits);
   }
   if(reportRange===9999) return null;
-  // the window of the same length immediately before the current one
-  const b = reportRangeBounds();
-  const prevEnd = new Date(b.from+'T00:00:00'); prevEnd.setDate(prevEnd.getDate()-1);
-  const prevStart = new Date(prevEnd); prevStart.setDate(prevStart.getDate()-(reportRange-1));
-  const prevVisits = UMCore.filterVisitsByRange(visits, localDateStr(prevStart), localDateStr(prevEnd));
+  const p = UMCore.periodBounds(reportRange, todayStr(), true);
+  const prevVisits = UMCore.filterVisitsByRange(visits, p.from, p.to);
   return computeScoreForVisits(repName, prevVisits);
 }
 function buildNarrative(rep, s, prev){
@@ -579,7 +583,7 @@ function buildMasterReportBody(lang, format){
   // logged FOR FOLLOW-UP (clearly marked as not the sales figure). Sales stay
   // in their own column, sourced only from the uploaded ERP/DSR files.
   const periodVisits = UMCore.filterVisitsByRange(visits, b.from, b.to).filter(v=>repsList.includes(v.rep) || UMCore.visitWith(v).some(r => repsList.includes(r)));
-  const fieldVisitsN = periodVisits.filter(v=>UMCore.isFieldVisit(v)).length;
+  const fieldVisitsN = UMCore.dedupeVisits(periodVisits.filter(v=>UMCore.isFieldVisit(v))).unique.length; // the activity table's team total
   const actReps = repsList.slice();
   const actRows = actReps.map(r=>{
     const pv = periodVisits.filter(v=>UMCore.repWasThere(v, r));
@@ -709,8 +713,8 @@ function buildMasterReportBody(lang, format){
   const covSec = `<div class="mr-kpis">
     <div class="mr-kpi"><div class="n"><span class="num">${cov.stats.visitedCount}/${cov.stats.totalClinics}</span></div><div class="l">${L.covered} (<span class="num">${cov.stats.coveragePct}%</span>)</div></div>
     <div class="mr-kpi"><div class="n"><span class="num">${cov.stats.needsCount}</span></div><div class="l">${L.needVisit}</div></div>
-    <div class="mr-kpi"><div class="n"><span class="num">${cov.needsVisit.filter(c=>c.weight===0).length}</span></div><div class="l">${L.overdue}</div></div>
-    <div class="mr-kpi"><div class="n"><span class="num">${cov.stats.contacts}</span></div><div class="l">${L.kContacts}</div></div>
+    <div class="mr-kpi"><div class="n"><span class="num">${clinics.filter(c=>c.cls!=='Closed' && repsList.includes(c.rep) && followStatus(c.nextFollowUp)==='overdue').length}</span></div><div class="l">${L.overdue}</div></div>
+    <div class="mr-kpi"><div class="n"><span class="num">${actTotals.contacts}</span></div><div class="l">${L.kContacts}</div></div>
   </div>
   <div class="mr-note">${L.covRecon(cov.stats.visitedCount, cov.stats.needsCount, cov.stats.totalClinics)}</div>
   ${cov.needsVisit.length?`${cap(L.capCov(winTxt))}<table class="mr-tbl"><thead><tr><th>${L.colClinic}</th><th>${L.rep}</th><th>${L.covLast}</th><th>${L.covWhy}</th></tr></thead><tbody>
@@ -1312,8 +1316,7 @@ function setExportPreset(days){
   const to = todayStr();
   if(days===0){ document.getElementById('expFrom').value=''; document.getElementById('expTo').value=''; }
   else{
-    const d = new Date(); d.setDate(d.getDate()-days+1);
-    document.getElementById('expFrom').value = localDateStr(d);
+    document.getElementById('expFrom').value = UMCore.periodBounds(days, to).from;
     document.getElementById('expTo').value = to;
   }
 }
@@ -1327,8 +1330,8 @@ function openExport(){
       <p style="color:var(--muted); font-size:12px; margin:0 0 8px;">Applies to Visits, Scorecard and Tasks. Leave empty to export everything.</p>
       <div class="chip-row" style="margin-bottom:8px;">
         <div class="chip small" onclick="setExportPreset(7)">Last 7 days</div>
-        <div class="chip small" onclick="setExportPreset(30)">Last 30 days</div>
-        <div class="chip small" onclick="setExportPreset(90)">Last 90 days</div>
+        <div class="chip small" onclick="setExportPreset(30)">This month</div>
+        <div class="chip small" onclick="setExportPreset(90)">This quarter</div>
         <div class="chip small" onclick="setExportPreset(0)">Everything</div>
       </div>
       <div style="display:flex; gap:10px;">
@@ -2330,7 +2333,7 @@ function copyReport(){
   if(reportRepFilter !== 'all') rv = rv.filter(v=>v.rep===reportRepFilter);
   const rangeLabel = periodLabel();
   let text = `UltraMed Visit Report — ${rangeLabel}${reportRepFilter!=='all' ? ' — '+reportRepFilter : ' — Team'}\n`;
-  text += `Visits logged: ${rv.filter(v=>UMCore.isFieldVisit(v)).length}\n`;
+  text += `Visits logged: ${UMCore.dedupeVisits(rv.filter(v=>UMCore.isFieldVisit(v))).unique.length}\n`;
   text += `Calls: ${rv.filter(v=>v.callOnly).length}\n`;
   text += `Contacts seen: ${rv.reduce((s,v)=>s+UMCore.contactCount(v),0)}\n`;
   text += `Orders taken: ${rv.filter(v=>v.orderTaken).length}\n`;
