@@ -197,12 +197,12 @@ function seed(){
   const todayFig = await page.evaluate(async () => { await msWhenReady(); const n = sel => { const el = document.querySelector('#targetCard [data-ms="' + sel + '"]'); return el ? Number(el.getAttribute('data-value')) : null; };
     return { amount: bestMonthRevenue('Mariam').amount, sales: n('sales'), goal: n('of-target') }; });
   check('target: says how it is computed — the month figure of the Today card, working days to the ERP cut-off, the pace, what is needed',
-    JSON.stringify(tgt.why) === JSON.stringify(['Achieved 1,000.00 KD of the 10,000.00 KD target (10%) — ERP sales files to Nov 9.',
-      'Working days (Sun–Thu) to the ERP cut-off: 7 of 22. An even pace would be 3,181.82 KD (32%) by then.',
-      'Pace: 31% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.86 KD.',
-      'To reach the target: 600.00 KD a working day over the 15 working days left.']) && todayFig.amount === 1000 && todayFig.sales === 1000 && todayFig.goal === 10000, { why: tgt.why, todayFig });
+    JSON.stringify(tgt.why) === JSON.stringify(['Achieved 1,000.000 KD of the 10,000.000 KD target (10%) — ERP sales files to Nov 9.',
+      'Working days (Sun–Thu) to the ERP cut-off: 7 of 22. An even pace would be 3,181.820 KD (32%) by then.',
+      'Pace: 31% of an even pace — below 90%, the pace rule of the Today card, the sales coach and the reports. At this pace the month ends near 3,142.860 KD.',
+      'To reach the target: 600.000 KD a working day over the 15 working days left.']) && todayFig.amount === 1000 && todayFig.sales === 1000 && todayFig.goal === 10000, { why: tgt.why, todayFig });
   check('customers: invoiced sales on the same days of last month (ERP only) — a channel, an internal account, a small buyer and a −4% are not listed',
-    JSON.stringify(byId(c, 'drop:Mariam:2026-11').items) === JSON.stringify(['Amberline Clinic — 100.00 KD vs 800.00 KD (−88%)']) &&
+    JSON.stringify(byId(c, 'drop:Mariam:2026-11').items) === JSON.stringify(['Amberline Clinic — 100.000 KD vs 800.000 KD (−88%)']) &&
     byId(c, 'drop:Mariam:2026-11').why[0] === 'Invoiced sales in the ERP files, net of returns: Nov 1 – Nov 9, against the same days last month (Oct 1 – Oct 9).', byId(c, 'drop:Mariam:2026-11'));
   check('a rep: no supervisor-only alert, no settings button', !supOnly(c).length && !c.settingsBtn, supOnly(c));
   // where each one leads
@@ -261,7 +261,7 @@ function seed(){
   check('Renova: her own only — overdue, missed, customers; on pace (141% of an even pace), so no target alert',
     ids(c) === 'overdue:Renova,missed:Renova,drop:Renova:2026-11' && counts(c) && !supOnly(c).length, ids(c));
   check('Renova: Fernhill is under overdue follow-ups only (its plan is not listed again), Harborview missed, Fernhill buying less',
-    JSON.stringify(byId(c, 'missed:Renova').clinics) === '["r3"]' && JSON.stringify(byId(c, 'drop:Renova:2026-11').items) === JSON.stringify(['Fernhill Center — 0.00 KD vs 600.00 KD (−100%)']), c.cards);
+    JSON.stringify(byId(c, 'missed:Renova').clinics) === '["r3"]' && JSON.stringify(byId(c, 'drop:Renova:2026-11').items) === JSON.stringify(['Fernhill Center — 0.000 KD vs 600.000 KD (−100%)']), c.cards);
   check('Renova never sees Mariam\'s clinics', !c.cards.some(x => x.clinics.some(id => /^m/.test(id))), c.cards.map(x => x.clinics));
 
   // ---- the supervisor ----

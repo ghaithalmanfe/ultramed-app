@@ -489,7 +489,7 @@ function renderOrders(){
   wrap.innerHTML = draftOrders.map((o,idx)=>{
     const gross = orderGross(o);
     const net = orderNet(o); // the same rounded figure the saved order carries
-    const disc = Math.round((gross-net)*100)/100;
+    const disc = Math.round((gross-net)*1000)/1000;
     return `<div class="card">
       <div class="row-between" style="margin-bottom:8px;">
         <strong style="font-size:14px;">Order ${idx+1}</strong>
@@ -601,7 +601,7 @@ function refreshOrderTotalsOnly(){
   draftOrders.forEach((o,idx)=>{
     const card = document.getElementById('ordersContainer').children[idx];
     if(!card) return;
-    const gross = orderGross(o), net = orderNet(o), disc = Math.round((gross-net)*100)/100;
+    const gross = orderGross(o), net = orderNet(o), disc = Math.round((gross-net)*1000)/1000;
     const box = card.querySelector('div[style*="font-size:13px"]');
     if(box){
       box.innerHTML = `<div class="row-between"><span>Subtotal</span><span>${moneyUi(gross)}</span></div>
@@ -769,12 +769,12 @@ async function saveVisitNow(gen, confirmed){
       const oq = {...o, qty: Object.fromEntries(items.map(it=>[it.productId, it.qty]))}; // only what is being saved
       const gross = orderGross(oq);
       const net = orderNet(oq);
-      savedOrders.push({id:o.id, items, discountPct:o.discountPct||0, gross:Math.round(gross*100)/100, discountAmount:Math.round((gross-net)*100)/100, total:net, notes:o.notes||''});
+      savedOrders.push({id:o.id, items, discountPct:o.discountPct||0, gross:Math.round(gross*1000)/1000, discountAmount:Math.round((gross-net)*1000)/1000, total:net, notes:o.notes||''});
       grossTotal += gross; discountTotal += (gross-net); orderTotal += net;
     });
   }
   const allItems = savedOrders.flatMap(o=>o.items);
-  const visit = {id:uid(), clinicId, rep, withRep: joint[0] || null, ...(joint.length ? { withReps: joint.slice() } : {}), date:todayStr(), ts:Date.now(), products: selectedProducts.slice(), orderTaken: savedOrders.length>0, orders: savedOrders, orderItems: allItems, orderGross: Math.round(grossTotal*100)/100, orderDiscount: Math.round(discountTotal*100)/100, orderTotal: Math.round(orderTotal*100)/100, doctorId: selectedDoctorIds[0]||null, doctorIds: selectedDoctorIds.slice(), nextFollowUp: followUp, notes: document.getElementById('visitNotes').value.trim(),
+  const visit = {id:uid(), clinicId, rep, withRep: joint[0] || null, ...(joint.length ? { withReps: joint.slice() } : {}), date:todayStr(), ts:Date.now(), products: selectedProducts.slice(), orderTaken: savedOrders.length>0, orders: savedOrders, orderItems: allItems, orderGross: Math.round(grossTotal*1000)/1000, orderDiscount: Math.round(discountTotal*1000)/1000, orderTotal: Math.round(orderTotal*1000)/1000, doctorId: selectedDoctorIds[0]||null, doctorIds: selectedDoctorIds.slice(), nextFollowUp: followUp, notes: document.getElementById('visitNotes').value.trim(),
     noOrderReason: (savedOrders.length===0) ? (noOrderReason || document.getElementById('noOrderOther').value.trim() || null) : null};
   const metNames = visitDoctorNames(clinicId, visit.doctorIds); if(metNames) visit.doctorNames = metNames; // v119: a lost doctor record can come back from its visits
   if(visitMood) visit.mood = visitMood;                // the doctor's satisfaction, as the rep read it (optional)

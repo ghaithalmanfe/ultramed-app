@@ -426,7 +426,7 @@ function renderAdminPrices(){
   el.innerHTML = list.map(p=>`
     <div class="qty-row">
       <div class="pname">${esc(p.name)}<br><span style="color:var(--muted); font-size:11.5px;">${esc(p.brand||'')} · ${esc(p.id)}</span></div>
-      <input type="number" step="0.01" min="0" value="${numAttr(p.price)}" onchange="updateProductPrice('${jsArg(productKey(p))}', this.value)" style="width:82px;">
+      <input type="number" step="0.001" min="0" value="${numAttr(p.price)}" onchange="updateProductPrice('${jsArg(productKey(p))}', this.value)" style="width:82px;">
     </div>`).join('') + (!q && products.length>25 ? `<div style="text-align:center; color:var(--muted); font-size:12.5px; padding:8px;">Showing 25 of ${products.length} — search to find others</div>` : '');
 }
 async function updateProductPrice(key, val){
@@ -435,7 +435,7 @@ async function updateProductPrice(key, val){
   if(!p) return;
   const n = parseFloat(val);
   if(isNaN(n) || n<0){ showToast('Enter a valid price'); return; }
-  p.price = Math.round(n*100)/100;
+  p.price = Math.round(n*1000)/1000;
   const r = await persistTold('products');
   if(r.ok) ownerSeenTake('price', key); // (v129)
   saveToast(r, 'products', `${p.name.slice(0,28)} → ${money(p.price)}`);

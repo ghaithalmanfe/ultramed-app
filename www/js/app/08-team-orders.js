@@ -593,7 +593,7 @@ function openEditVisit(visitId){
     <div class="photo-row" id="editPhotoRow"></div>` : ''}
     ${v.orderTaken?`
       <label>Order total (KD)</label>
-      <input type="number" step="0.01" min="0" id="evTotal" value="${numAttr(v.orderTotal)||0}">
+      <input type="number" step="0.001" min="0" id="evTotal" value="${numAttr(v.orderTotal)||0}">
       <p style="color:var(--muted); font-size:12px; margin-top:6px;">Adjusts the recorded value. To change line items, delete and re-enter the order.</p>
     `:''}
     <button class="btn" onclick="saveEditVisit('${jsArg(v.id)}')">Save changes</button>
@@ -730,7 +730,7 @@ async function saveEditVisit(visitId){
   const prevRx = rxLive ? UMCore.visitRxLines(v) : [];
   const newRx = rxLive ? UMCore.cleanVisitRx(rxDraftLines('edit'), { types: rxTypes(), doctorIds: rxEditPeople(), keep: prevRx }) : prevRx;
   const rxChanged = rxLive && UMCore.rxSig(newRx) !== UMCore.rxSig(prevRx);
-  const changed = newDate!==v.date || newNotes!==(v.notes||'') || newFollow!==(v.nextFollowUp||null) || withChanged || docsChanged || rxChanged || (totalEl && !isNaN(newTotal) && newTotal>=0 && Math.round(newTotal*100)/100!==v.orderTotal);
+  const changed = newDate!==v.date || newNotes!==(v.notes||'') || newFollow!==(v.nextFollowUp||null) || withChanged || docsChanged || rxChanged || (totalEl && !isNaN(newTotal) && newTotal>=0 && Math.round(newTotal*1000)/1000!==v.orderTotal);
   if(changed){
     v.editHistory = v.editHistory || [];
     const was = {editedBy:currentUser.name, editedAt:Date.now(), prevDate:v.date, prevNotes:v.notes||'', prevFollowUp:v.nextFollowUp||null, prevTotal:v.orderTotal};
@@ -759,11 +759,11 @@ async function saveEditVisit(visitId){
   if(totalEl){
     const n = newTotal;
     if(!isNaN(n) && n>=0){
-      v.orderTotal = Math.round(n*100)/100;
+      v.orderTotal = Math.round(n*1000)/1000;
       // an overridden total re-derives the discount, so gross − discount = net still holds in every export
       const gross = v.orderGross != null ? v.orderGross : (v.orders && v.orders.length===1 ? v.orders[0].gross : null);
       if(gross != null){
-        const discAmt = Math.round(Math.max(0, gross - v.orderTotal)*100)/100;
+        const discAmt = Math.round(Math.max(0, gross - v.orderTotal)*1000)/1000;
         v.orderDiscount = discAmt;
         if(v.orders && v.orders.length===1){
           v.orders[0].total = v.orderTotal;

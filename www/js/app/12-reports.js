@@ -244,17 +244,17 @@ function renderReports(){
   document.getElementById('repVisits').textContent = fv.length;
   document.getElementById('repContacts').textContent = fv.reduce((s,v)=>s+UMCore.contactCount(v),0);
   document.getElementById('repOrders').textContent = rv.filter(v=>v.orderTaken).length;
-  // One authoritative revenue number: ERP invoices when a period covers this
-  // range, app-logged otherwise. The other source drops to a small note.
+  // Sales are ERP invoices only (the owner's rule, 22 Dec): with no sales file for the range the box waits for one,
+  // and what the orders in the app add up to is only ever the small note under it.
   const loggedRev = rv.reduce((s,v)=>s+(v.orderTotal||0),0);
   const bounds = reportRangeBounds();
   const erpRev = erpRevenueForRange(bounds.from, bounds.to, reportRepFilter);
-  document.getElementById('repRevenue').textContent = money(erpRev != null ? erpRev : loggedRev);
-  document.getElementById('repRevenueLabel').textContent = erpRev != null ? 'Sales (ERP-verified)' : 'Orders logged in the app';
+  document.getElementById('repRevenue').textContent = erpRev != null ? money(erpRev) : '—';
+  document.getElementById('repRevenueLabel').textContent = erpRev != null ? 'Sales (ERP-verified)' : 'Sales — waiting for the ERP file';
   const erpRow = document.getElementById('repErpRow');
   if(erpRow){
-    erpRow.style.display = erpRev != null ? '' : 'none';
-    if(erpRev != null) document.getElementById('repErpRevenue').textContent = `logged in app for the same period: ${money(loggedRev)}`;
+    erpRow.style.display = erpRev != null || loggedRev ? '' : 'none';
+    document.getElementById('repErpRevenue').textContent = `logged in app for the same period: ${money(loggedRev)}`;
   }
   document.getElementById('repDiscount').textContent = money(rv.reduce((s,v)=>s+(v.orderDiscount||0),0));
   document.getElementById('repClinics').textContent = new Set(rv.map(v=>v.clinicId)).size;
@@ -1497,8 +1497,7 @@ function renderScorecards(mtd){
   const sb = reportRangeBounds();
   wrap.innerHTML = repsToShow.map(r=>{
     const s = computeRepScore(r);
-    // Sales figure comes from the supervisor's uploaded files whenever they
-    // cover the range — app-logged orders are only the fallback.
+    // Sales are the uploaded ERP files only; a range without one waits for it.
     const erpSales_ = erpRevenueForRange(sb.from, sb.to, r);
     return `
     <div class="card score-card">
@@ -1508,7 +1507,7 @@ function renderScorecards(mtd){
       </div>
       <div class="kpi-grid">
         <div class="kpi"><div class="n">${s.visits}</div><div class="l">Visits</div></div>
-        <div class="kpi"><div class="n">${money(erpSales_!=null?erpSales_:s.revenue)}</div><div class="l">${erpSales_!=null?'Sales (uploaded)':'Orders logged in the app'}</div></div>
+        <div class="kpi"><div class="n">${erpSales_!=null?money(erpSales_):'—'}</div><div class="l">${erpSales_!=null?'Sales (uploaded)':'Sales — waiting for the ERP file'}</div></div>
         <div class="kpi"><div class="n">${s.conversion}%</div><div class="l">Conversion rate</div></div>
         <div class="kpi"><div class="n">${s.overdue}</div><div class="l">Overdue follow-ups</div></div>
       </div>

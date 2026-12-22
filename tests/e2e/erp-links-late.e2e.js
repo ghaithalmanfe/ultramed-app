@@ -103,7 +103,7 @@ async function setup(){
   const cloudMap = () => JSON.parse(cloud.erpMap || '{}');
   const cloudClinics = () => JSON.parse(cloud.clinics || '[]');
   const figs = (id) => page.evaluate(id => { const d = digestData(), sep = Object.assign({}, d, { today: '2026-09-30' });
-    const cs = caMonthClinicSales(), kd = x => cs[x] ? Math.round(cs[x].net * 100) / 100 : 0;
+    const cs = caMonthClinicSales(), kd = x => cs[x] ? Math.round(cs[x].net * 1000) / 1000 : 0;
     return { g: UMCore.monthAchievement('Dr. Ghaith', d).amount, m: UMCore.monthAchievement('Mariam', d).amount,
       gSep: UMCore.monthAchievement('Dr. Ghaith', sep).amount, mSep: UMCore.monthAchievement('Mariam', sep).amount,
       al1: kd('al1'), al2: kd('al2'), al3: kd('al3'), m1: kd('m1'), id: id ? kd(id) : null,

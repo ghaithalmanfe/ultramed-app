@@ -727,7 +727,7 @@ function msT(s){ return `<span>${s}</span>`; }                                  
 // A number as it is. A negative keeps its minus before its digits in the Arabic screen too (a left-to-right
 // isolate): right to left, a bare "-14%" reads "14%-".
 function msN(x){ const s = String(x); return /(^|[\s(=])-\d/.test(s) ? `<span data-notr dir="ltr">${s}</span>` : `<span data-notr>${s}</span>`; }
-function msKd(n){ const x = Number(n) || 0, s = UMCore.groupThousands(x.toFixed(2)); return `<span class="ms-m">${x < 0 ? `<span data-notr dir="ltr">${s}</span>` : s} <span>KD</span></span>`; }  // money(): "12,989.00 KD" (grouped), the currency its own word (د.ك in Arabic)
+function msKd(n){ const x = Number(n) || 0, s = UMCore.groupThousands(x.toFixed(3)); return `<span class="ms-m">${x < 0 ? `<span data-notr dir="ltr">${s}</span>` : s} <span>KD</span></span>`; }  // money(): "12,989.00 KD" (grouped), the currency its own word (د.ك in Arabic)
 function msPct(p){ return p == null ? '—' : msN(p + '%'); }
 function msNames(list){ return (list || []).map(msWho).join(uiLang === 'ar' ? '، ' : ', '); }   // "Mariam, Renova" — «مريم، رانوفا»
 // The month's figures could not be worked out (execDashboard threw: odd data, an older cached core.js): said, never "Calculating…" for ever.
@@ -1113,7 +1113,7 @@ function msPrevHTML(v, P, sig){
   try{ Q = msPeople(vp, sig); }catch(e){ console.error('main screen: the month just closed', e); return ''; }
   const meas = Q.filter(p => p.measured);
   if(!meas.length) return '';
-  const r2 = n => Math.round(n * 100) / 100;
+  const r2 = n => Math.round(n * 1000) / 1000;
   const pair = meas.filter(p => p.goal), ach = r2(pair.reduce((a, p) => a + p.bm.amount, 0)), goal = r2(pair.reduce((a, p) => a + p.goal, 0));
   const all = r2(meas.reduce((a, p) => a + p.bm.amount, 0)), pct = goal > 0 ? Math.round(ach / goal * 100) : null;
   const cs = goal > 0 ? msClosedOf(ach, goal, pair, pm) : null, team = v.kind === 'team', own = v.kind === 'person' && v.own;
@@ -1172,7 +1172,7 @@ function msHeroDeco(){
 function msHeroHTML(v, m, P, tt){
   const team = v.kind === 'team', own = v.kind === 'person' && v.own;
   const D = m && msOf(m.D);
-  const r2 = n => Math.round(n * 100) / 100;
+  const r2 = n => Math.round(n * 1000) / 1000;
   // the month figures: bestMonthRevenue per person; the team = the sum over the people shown
   const meas = P.filter(p => p.measured), all = meas.length ? r2(meas.reduce((s, p) => s + p.bm.amount, 0)) : null;
   const pair = meas.filter(p => p.goal), noT = meas.filter(p => !p.goal), unmeas = P.filter(p => p.goal && !p.measured);
@@ -1231,7 +1231,7 @@ function msHeroHTML(v, m, P, tt){
 function msFcNote(D){
   const A = msOf(D && D.achievement) || {}, F = msOf(D && D.forecast);
   if(!F || F.closed || A.pct == null || F.forTarget == null || !(A.target > 0)) return '';
-  const diff = Math.round((F.forTarget - A.target) * 100) / 100;
+  const diff = Math.round((F.forTarget - A.target) * 1000) / 1000;
   return `<div class="ms-fcnote">${I('trend')}<span><span>${msT('At the current pace:')}</span> <b>${msKd(Math.abs(diff))}</b> <span>${msT(diff >= 0 ? 'above the target' : 'short of the target')}</span> · <span>${msT('an estimate, not a result')}</span></span></div>`;
 }
 
@@ -1918,7 +1918,7 @@ function msHow(id){
   const sig = msSig(v), m = msModelFor(v, sig), D = m && msOf(m.D);
   const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
   const sec = (t, src, formula, view) => `<h4>${msT(t)}</h4><div><b>${msT('Source')}:</b> ${msT(src)}</div>${formula ? `<div><b>${msT('Formula')}:</b> ${msT(formula)}</div>` : ''}${view ? `<div style="margin-top:4px;">${view}</div>` : ''}`;
-  const f2 = n => UMCore.groupThousands((Number(n) || 0).toFixed(2));   // the sums are written as the amounts are shown
+  const f2 = n => UMCore.groupThousands((Number(n) || 0).toFixed(3));   // the sums are written as the amounts are shown
   const dayOf = s => parseInt(String(s || '').slice(8, 10), 10) || '';
   const GROWTH = 'Growth % = (this month − the earlier month on the same days) ÷ the earlier month × 100. From nothing to something is said as "from zero", never as a percentage.';
   // against an earlier month, with this view's numbers: whose this month is, the earlier month (person by person when

@@ -62,8 +62,8 @@ const SEED = require('./fixtures/august-seed.js'); // synthetic, same shape as t
       const items = withOrder ? [{ pid: prods[k % prods.length].id, qty: 1 + (k % 3) }] : [];
       const gross = items.reduce((s, it) => s + (prods.find(p => p.id === it.pid).price * it.qty), 0);
       visitsSeed.push({ id: 'v' + (++vid), clinicId: c.id, rep, withRep: k % 7 === 0 ? reps[(ri + 1) % reps.length] : null, date: d(off), ts: Date.now() - (k * 2 + ri) * 86400000,
-        products: items.map(i => i.pid), orderTaken: withOrder, orders: withOrder ? [{ id: 'o' + vid, items: items.map(i => ({ productId: i.pid, qty: i.qty })), discountPct: 10, gross, net: Math.round(gross * 0.9 * 100) / 100 }] : [],
-        orderItems: Object.fromEntries(items.map(i => [i.pid, i.qty])), orderGross: gross, orderDiscount: Math.round(gross * 0.1 * 100) / 100, orderTotal: Math.round(gross * 0.9 * 100) / 100,
+        products: items.map(i => i.pid), orderTaken: withOrder, orders: withOrder ? [{ id: 'o' + vid, items: items.map(i => ({ productId: i.pid, qty: i.qty })), discountPct: 10, gross, net: Math.round(gross * 0.9 * 1000) / 1000 }] : [],
+        orderItems: Object.fromEntries(items.map(i => [i.pid, i.qty])), orderGross: gross, orderDiscount: Math.round(gross * 0.1 * 1000) / 1000, orderTotal: Math.round(gross * 0.9 * 1000) / 1000,
         doctorId: cs.doctors[0] ? cs.doctors[0].id : null, doctorIds: cs.doctors[0] ? [cs.doctors[0].id] : [], nextFollowUp: d(off + 14), notes: 'seed visit ' + vid, callOnly: k % 11 === 5, orderOnly: k % 13 === 7, noOrderReason: withOrder ? '' : 'Budget/approval pending' });
       cs.lastVisit = cs.lastVisit && cs.lastVisit > d(off) ? cs.lastVisit : d(off); cs.nextFollowUp = d(off + 14);
     }

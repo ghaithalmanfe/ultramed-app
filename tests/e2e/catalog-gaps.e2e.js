@@ -67,7 +67,7 @@ const G = 'Dr. Ghaith', M = 'Mariam';
   let txt = await page.evaluate(() => { switchView('products'); return document.getElementById('productListWrap').innerText.replace(/\s+/g, ' '); });
   check('Products shows the supervisor what the catalog is missing: 14 Intensiv (one is in by its code) + 1 B&L Biotech', /15 products missing from the catalog/.test(txt) && /B&L Biotech \(1\) · Intensiv \(14\)/.test(txt), txt.slice(0, 200));
   txt = await page.evaluate(() => { openCatalogGaps(); return document.querySelector('#modalBack').innerText.replace(/\s+/g, ' '); });
-  check('the review lists the handpiece and the strips with prices and what was sold; never the inspection fee', /WG-69 A, Intensiv Swingle, W&H Synea, without light/.test(txt) && /380\.00 KD/.test(txt) && /OS80XC Intensiv Ortho-Strips Coarse, Double-Sided REDUCTION/.test(txt) && /2 sold in the files/.test(txt) && /Bio Gel A/.test(txt) && /9\.00 KD/.test(txt) && !/Inspection Fee/.test(txt) && !/Sonicare 4100 White/.test(txt), txt.slice(0, 900));
+  check('the review lists the handpiece and the strips with prices and what was sold; never the inspection fee', /WG-69 A, Intensiv Swingle, W&H Synea, without light/.test(txt) && /380\.000 KD/.test(txt) && /OS80XC Intensiv Ortho-Strips Coarse, Double-Sided REDUCTION/.test(txt) && /2 sold in the files/.test(txt) && /Bio Gel A/.test(txt) && /9\.000 KD/.test(txt) && !/Inspection Fee/.test(txt) && !/Sonicare 4100 White/.test(txt), txt.slice(0, 900));
   // a save that fails adds nothing
   failKey = 'products';
   await page.evaluate(async () => { await addCatalogGaps(); });

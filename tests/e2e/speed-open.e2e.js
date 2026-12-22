@@ -226,7 +226,7 @@ function expectFor(F, who){
   const role = F.people[who], today = F.today;
   const due = F.data.clinics.filter(c => c.cls !== 'Closed' && c.nextFollowUp && c.nextFollowUp <= today && (role !== 'rep' || c.rep === who)).sort((a, b) => a.nextFollowUp.localeCompare(b.nextFollowUp));
   const own = due.filter(c => c.rep === who);
-  const raw = Math.round(core.monthAchievement(who, F.data).amount * 100) / 100;
+  const raw = Math.round(core.monthAchievement(who, F.data).amount * 1000) / 1000;
   return { who, role, greet: SHORT(who), dueMarker: own.length ? own[0].name : null, amount: core.money(raw), raw };
 }
 let browser;

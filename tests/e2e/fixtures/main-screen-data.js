@@ -8,7 +8,7 @@
 //     renovaNotInFiles  the October file holds no line of Renova's and does not know her salesman
 //     renovaNew         her first month: the files before October hold no line of hers
 //     cross             two invoices on another rep's clinic this month (Renova's salesman at Harbor, Mariam's at Mira)
-//     negBrand          Mariam's Curaprox this month is a return (-123.45 KD)
+//     negBrand          Mariam's Curaprox this month is a return (-123.450 KD)
 //     noErp             no sales file at all
 //     noSell            the supervisor does not sell (sells: false)
 //     extraRep          a fourth person (a rep) by that name
@@ -72,7 +72,7 @@ function seed(cloud, opts){
   if(opts.negBrand) use = use.map(f => f.m !== '2026-10' ? f : Object.assign({}, f, { rows: f.rows.filter(r => !(r[8] === SM[M] && r[9] === 'Curaprox')).concat([
     ['2026-10-07', 'SRET2610-n1', 0, 'Curaprox CS 5460', -40, -123.45, -123.45, 0, SM[M], 'Curaprox', 'Harbor Sample Dental Clinic', 'Clinics', 0, '']]) }));
   const split = core.erpSplitForStorage({ returnPolicy: 'origin', repMapGlobal: opts.renovaNotInFiles ? { [SM[M]]: M, [SM[G]]: G } : repMap, seeds: SEEDS,
-    periods: use.map(f => ({ id: 'f' + f.m, from: f.m + '-01', to: f.m + '-' + String(f.last).padStart(2, '0'), net: Math.round(f.rows.reduce((s, r) => s + r[6], 0) * 100) / 100, rowCount: f.rows.length,
+    periods: use.map(f => ({ id: 'f' + f.m, from: f.m + '-01', to: f.m + '-' + String(f.last).padStart(2, '0'), net: Math.round(f.rows.reduce((s, r) => s + r[6], 0) * 1000) / 1000, rowCount: f.rows.length,
       importedAt: f.m + '-' + String(Math.min(f.last, 28)).padStart(2, '0') + 'T08:00:00.000Z', repMap: f.repMap || repMap, rev: 1, rows: f.rows })) });
   Object.keys(cloud).forEach(k => { delete cloud[k]; });
   if(!opts.noErp){
@@ -125,7 +125,7 @@ const filePeriods = () => files.map(f => ({ id: 'f' + f.m, from: f.m + '-01', to
 function setFiles(cloud, periods, repMapGlobal){
   Object.keys(cloud).filter(k => /^erpRows:/.test(k)).forEach(k => delete cloud[k]);
   const split = core.erpSplitForStorage({ returnPolicy: 'origin', repMapGlobal: repMapGlobal || repMap, seeds: SEEDS,
-    periods: periods.map((f, i) => ({ id: f.id || ('f' + i), from: f.from, to: f.to, net: Math.round(f.rows.reduce((s, r) => s + r[6], 0) * 100) / 100, rowCount: f.rows.length,
+    periods: periods.map((f, i) => ({ id: f.id || ('f' + i), from: f.from, to: f.to, net: Math.round(f.rows.reduce((s, r) => s + r[6], 0) * 1000) / 1000, rowCount: f.rows.length,
       importedAt: f.importedAt || (f.to + 'T08:00:00.000Z'), repMap: f.repMap || repMap, rev: 1, rows: f.rows })) });
   cloud.erpSales = JSON.stringify(split.index);
   Object.keys(split.docs).forEach(k => { cloud[k] = JSON.stringify(split.docs[k]); });

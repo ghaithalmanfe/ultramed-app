@@ -34,7 +34,7 @@ const ALERT_NUMBERS = [
   ['noActivityHour', 'No field visit by (hour, 0–23)', 1],
   ['targetMinDays', 'Judge the target pace from working day', 1],
   ['dropPct', 'Customer down by at least (%)', 1],
-  ['dropMinKD', 'Customer bought at least (KD, same days last month)', 0.01],
+  ['dropMinKD', 'Customer bought at least (KD, same days last month)', 0.001],
   ['outboxMinutes', 'Changes and photos waiting longer than (minutes)', 1],
   ['backupHour', 'Ask about today\'s backup after (hour, 0–23)', 1],
 ];

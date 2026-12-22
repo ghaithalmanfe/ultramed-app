@@ -2073,6 +2073,8 @@
     'this month, the whole team': 'هذا الشهر، للفريق كله',
     'Conversion to an order': 'التحويل إلى طلبية',
     'Orders logged in the app': 'الطلبات المسجّلة بالتطبيق',
+    'Sales — waiting for the ERP file': 'المبيعات — بانتظار ملف ERP',
+    'Orders saved with no value': 'طلبات محفوظة بلا قيمة',
     'Orders I logged in the app': 'طلبيات سجّلتها في التطبيق',
     'New customers': 'عملاء جدد',
     'not measured yet': 'لم يُحسب بعد',

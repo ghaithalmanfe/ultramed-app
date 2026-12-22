@@ -81,7 +81,7 @@ function seed(opts){
   if(opts.benchmarks) cloud.benchmarks = JSON.stringify(opts.benchmarks);
   const OCT = opts.oct || [row('2026-10-03', 'SINV1', 'Amberline Clinic', 800, MS), row('2026-10-04', 'SINV2', 'Birchwood Center', 500, MS), row('2026-10-06', 'SINV4', 'Fernhill Center', 600, RS)];
   const NOV = opts.nov || [row('2026-11-02', 'SINV11', 'Amberline Clinic', 700, MS), row('2026-11-03', 'SINV12', 'Birchwood Center', 480, MS), row('2026-11-04', 'SINV13', 'Garnetta Center', 900, RS)];
-  const sum = rs => Math.round(rs.reduce((s, r) => s + r[6], 0) * 100) / 100;
+  const sum = rs => Math.round(rs.reduce((s, r) => s + r[6], 0) * 1000) / 1000;
   // the one-time repair sweeps of earlier releases have run, as on the team's phones
   const sp = core.erpSplitForStorage({ returnPolicy: 'origin', repMapGlobal: { [MS]: M, [RS]: R }, seeds: { sales3_aug26: true, orphanRestore_v58: true, autoRestore_v64: true, deepRestore_v65: true },
     periods: [{ id: 'oct' + seedNo, from: '2026-10-01', to: '2026-10-31', repMap, rows: OCT, rowCount: OCT.length, net: sum(OCT) },
@@ -158,8 +158,8 @@ function seed(opts){
 
   // ---- R1: one pace rule — 89.7 % of an even pace ----
   if(want('R1')){
-    // Mariam: 10,000 KD target; the files to Nov 9 (7 of the month's 22 working days: an even pace is 3,181.82 KD); she
-    // invoiced 2,854.00 KD = 89.70 % of that even pace — below 90 % by the coach's rule, 90 % once rounded
+    // Mariam: 10,000 KD target; the files to Nov 9 (7 of the month's 22 working days: an even pace is 3,181.820 KD); she
+    // invoiced 2,854.000 KD = 89.70 % of that even pace — below 90 % by the coach's rule, 90 % once rounded
     seed({ nov: [row('2026-11-02', 'SINV11', 'Amberline Clinic', 1854, MS), row('2026-11-03', 'SINV12', 'Birchwood Center', 1000, MS), row('2026-11-04', 'SINV13', 'Garnetta Center', 900, RS)] });
     await boot(M, 'rep');
     const home = await homePace(), c = await center(), coach = await coachText();

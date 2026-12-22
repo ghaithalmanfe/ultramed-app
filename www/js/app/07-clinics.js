@@ -154,7 +154,7 @@ function erpDashSection(){
   const recParts = d.rep !== 'all' ? (d.ms.people[0] || { clinics: 0, channels: 0 }) : d.ms.totals;
   const channelNet = recParts.channels;
   const buyersNet = recParts.clinics;
-  const returnedTotal = Math.round(d.buyers.reduce((s,b)=>s+(b.ret||0),0)*100)/100;
+  const returnedTotal = Math.round(d.buyers.reduce((s,b)=>s+(b.ret||0),0)*1000)/1000;
   const donut = svgDonut(Object.assign([
     {l:'Bought', v: clinicBuyers.length, c:'#2E784C'},
     {l:"Didn't buy", v: d.nonBuyers.length, c:'#E5E5EA'},
@@ -1465,7 +1465,7 @@ function openEditProduct(key){
     <input type="text" id="epBarcode" inputmode="numeric" autocomplete="off" value="${esc(p.barcode||'')}">
     ${sharing>1?`<p style="color:var(--coral-ink); font-size:12.5px; margin-top:6px;">⚠️ ${sharing} products share this code. Giving each a unique code prevents pricing mistakes.</p>`:''}
     <label>Price (KD)</label>
-    <input type="number" step="0.01" min="0" id="epPrice" value="${numAttr(p.price)}">
+    <input type="number" step="0.001" min="0" id="epPrice" value="${numAttr(p.price)}">
     <label>Description</label>
     <textarea id="epDesc" placeholder="Short product description shown to the whole team">${esc(p.desc||'')}</textarea>
     <label>Recommend for these doctor specialties</label>
@@ -1508,7 +1508,7 @@ async function saveEditProduct(key){
   if(bad){ showToast(addProdErrText(bad)); return; }
   const oldKey = productKey(p), oldId = p.id;
   const was = { name: p.name, brand: p.brand, cat: p.cat, barcode: p.barcode, id: p.id, price: p.price, desc: p.desc, specialties: p.specialties };
-  const edit = { name, brand: ck.brand || 'Other', cat: ck.cat || undefined, barcode: bcRaw.trim() ? bcRaw.replace(/[\s-]+/g, '') : undefined, id: code, price: price===null ? null : Math.round(price*100)/100,
+  const edit = { name, brand: ck.brand || 'Other', cat: ck.cat || undefined, barcode: bcRaw.trim() ? bcRaw.replace(/[\s-]+/g, '') : undefined, id: code, price: price===null ? null : Math.round(price*1000)/1000,
     desc: document.getElementById('epDesc').value.trim(), specialties: Array.from(document.querySelectorAll('#epSpecialtyChips .chip.on')).map(el=>el.dataset.spec) };
   Object.assign(p, edit);
   assignProductKeys();

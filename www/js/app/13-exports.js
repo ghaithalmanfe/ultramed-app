@@ -335,7 +335,7 @@ ar: {
 },
 };
 function mrMoney(n, lang){
-  const v = UMCore.groupThousands((Math.round((n||0)*100)/100).toFixed(2));   // grouped, as every screen writes an amount
+  const v = UMCore.groupThousands((Math.round((n||0)*1000)/1000).toFixed(3));   // grouped, as every screen writes an amount
   return lang==='ar' ? `<span class="num">${v}</span> د.ك` : `${v} KD`;
 }
 // Localized coach sentences rebuilt from each insight's structured data.
@@ -346,9 +346,9 @@ const AR_COACH = {
   followups: d=>`${d.count} متابعة متأخرة (${(d.names||[]).join('، ')}) — يُوصى بجدولتها أولاً؛ الزيارة الموعودة أقرب فرصة بيع.`,
   dormant: d=>`${d.count} عيادة مهمة بلا نشاط لأكثر من 30 يوماً (${(d.names||[]).join('، ')}) — يُوصى بإدراجها في خطة الأسبوع.`,
   missed: d=>`${d.count} زيارة مخططة لم تُنفَّذ خلال آخر أسبوعين — يُوصى بإعادة جدولتها.`,
-  target: d=> d.state==='hit' ? `${d.rep}: تم تحقيق الهدف الشهري (${UMCore.groupThousands(d.mtd.toFixed(2))} من ${UMCore.groupThousands(d.goal.toFixed(2))} د.ك) — فرصة مناسبة للتوسع في منتجات جديدة.`
-    : d.state==='behind' ? `${d.rep}: الإنجاز دون الهدف (${UMCore.groupThousands(d.mtd.toFixed(2))} من ${UMCore.groupThousands(d.goal.toFixed(2))} د.ك) — المطلوب ≈${UMCore.groupThousands(String(d.perDay))} د.ك يومياً لبقية ${d.daysLeft} يوماً.`
-    : `${d.rep}: الأداء ضمن وتيرة الهدف (${UMCore.groupThousands(d.mtd.toFixed(2))} من ${UMCore.groupThousands(d.goal.toFixed(2))} د.ك) — يُوصى بالحفاظ على الإيقاع الحالي.`,
+  target: d=> d.state==='hit' ? `${d.rep}: تم تحقيق الهدف الشهري (${UMCore.groupThousands(d.mtd.toFixed(3))} من ${UMCore.groupThousands(d.goal.toFixed(3))} د.ك) — فرصة مناسبة للتوسع في منتجات جديدة.`
+    : d.state==='behind' ? `${d.rep}: الإنجاز دون الهدف (${UMCore.groupThousands(d.mtd.toFixed(3))} من ${UMCore.groupThousands(d.goal.toFixed(3))} د.ك) — المطلوب ≈${UMCore.groupThousands(String(d.perDay))} د.ك يومياً لبقية ${d.daysLeft} يوماً.`
+    : `${d.rep}: الأداء ضمن وتيرة الهدف (${UMCore.groupThousands(d.mtd.toFixed(3))} من ${UMCore.groupThousands(d.goal.toFixed(3))} د.ك) — يُوصى بالحفاظ على الإيقاع الحالي.`,
   conversion: d=> d.state==='low' ? `نسبة التحويل منخفضة: ${d.pct}% فقط من الزيارات تنتهي بطلب — يُوصى بمراجعة أدلة البيع وطرح الطلب قبل مغادرة العيادة.`
     : `نسبة تحويل قوية: ${d.pct}% من الزيارات بطلب — التوسع في عدد الزيارات هو أسرع مسار للنمو.`,
   contacts: d=> d.state==='low' ? `متوسط ${d.perVisit} جهة اتصال للزيارة — يُوصى باستهداف طبيبين أو أكثر في كل عيادة؛ كل طبيب إضافي عميل محتمل دون تكلفة.`
@@ -526,7 +526,7 @@ function buildMasterReportBody(lang, format){
     const monthEnd = RM.today.slice(0,7) + '-' + String(daysInMonth).padStart(2,'0');
     const totalWork = UMCore.workingDaysBetween(mStart, monthEnd);
     const worked = Math.max(1, RM.past ? totalWork : UMCore.workingDaysBetween(mStart, bm.asOf || today)); // a month that is over closed at its figure;
-    const fc = Math.round(bm.amount / worked * totalWork * 100) / 100;
+    const fc = Math.round(bm.amount / worked * totalWork * 1000) / 1000;
     // the one pace rule (UMCore.paceOf): judged on the exact value, its percentage cut to a whole one on its word's side
     // (89.7 % prints 89 % and Behind — until the alerts review this table rounded first: 90 % and On pace)
     const P = typeof UMCore.paceOf === 'function' ? UMCore.paceOf(bm.amount, t.revenue, worked, totalWork) : null;
@@ -574,7 +574,7 @@ function buildMasterReportBody(lang, format){
     return `<h3 class="mr-rep">${esc(rep)}</h3><table class="mr-tbl">
       <thead><tr><th>${L.brandCol}</th><th>${L.target} (DSR)</th><th>${L.achieved} (${esc(bm.basis === 'erp' ? bm.src : 'ERP')})</th><th>${L.ach}</th></tr></thead><tbody>
       ${items.map(([br,tg])=>{
-        const a = Math.round((eb.byBrand[UMCore.normBrand(br)]||0)*100)/100;
+        const a = Math.round((eb.byBrand[UMCore.normBrand(br)]||0)*1000)/1000;
         const pct = Math.round(a/tg*100), P = paceFor(a, tg, bCut);   // (until 17 Nov: green from 60 %, orange from 25 %, whatever the day)
         return `<tr><td>${esc(br)}</td><td><span class="num">${amt2(tg, 0)}</span></td><td><span class="num">${amt2(a)}</span></td>
           <td><span class="mr-pill ${!P ? 'o' : P.state === 'behind' ? 'r' : 'g'}"${P ? ` data-pace="${P.state}"` : ''}><span class="num">${pct}%</span></span></td></tr>`;
@@ -664,7 +664,7 @@ function buildMasterReportBody(lang, format){
     return Object.assign({}, r, { kind: (n && n.kind) || r.kindDefault, note: n ? n.text : '' });
   }).sort((a,b)=>(b.gross||0)-(a.gross||0));
   const focDeal = focAll.filter(r=>r.kind==='deal'), focSample = focAll.filter(r=>r.kind==='sample');
-  const sumG = a=>Math.round(a.reduce((s,r)=>s+(r.gross||0),0)*100)/100;
+  const sumG = a=>Math.round(a.reduce((s,r)=>s+(r.gross||0),0)*1000)/1000;
   const focQty = a=>a.reduce((s,r)=>s+(r.qty||0),0);
   const focTable = (lines) => `<table class="mr-tbl"><thead><tr><th>${L.colClinic}</th><th>${L.colProduct}</th><th>${L.colDate}</th><th>${L.colValue}</th><th>${L.colReason}</th></tr></thead><tbody>
     ${lines.slice(0,15).map(r=>`<tr><td>${esc(r.customer||'—')}</td><td>${esc(r.product||r.brand)}${r.qty?` <span class="num">×${r.qty}</span>`:''}</td><td>${fmtDate(r.date)}</td><td>${mrMoney(r.gross||0,lang)}</td><td>${esc(r.note)||'<span class="mr-note">—</span>'}</td></tr>`).join('')}
@@ -736,7 +736,7 @@ function buildMasterReportBody(lang, format){
   // figure. (It was always the running month's, whatever the period.) The % of target only beside a whole month.
   let officialSum = 0, officialAny = false;
   repsList.forEach(rep => { const o = erpRevenueForRange(b.from, b.to, rep); if(o != null){ officialSum += o; officialAny = true; } });
-  const erpSalesVal = officialAny ? Math.round(officialSum*100)/100 : null;
+  const erpSalesVal = officialAny ? Math.round(officialSum*1000)/1000 : null;
   const callsN = periodVisits.filter(v=>v.callOnly).length;
   const loggedOrdersN = periodVisits.filter(v=>v.orderTaken).length;
   const brandBar = `<div class="mr-brandbar"><img src="${LOGO_DATAURI}" alt="UltraMed"><div class="tb">CLINICAL SALES TEAM</div></div>`;
@@ -1165,11 +1165,11 @@ function buildVisitsCSV(range){
     const pads = rxPadsOf(v), padsCell = pads || '', padsDetail = pads ? rxTextOf(v, c) : '';
     const orders = v.orders||[];
     if(orders.length===0){
-      rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', seen, '', prodNames, '', '', '', '', '0.00', '', v.noOrderReason||'', v.nextFollowUp||'', v.notes||'', padsCell, padsDetail]);
+      rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', seen, '', prodNames, '', '', '', '', '0.000', '', v.noOrderReason||'', v.nextFollowUp||'', v.notes||'', padsCell, padsDetail]);
     } else {
       orders.forEach((o,i)=>{
         const items = (o.items||[]).map(it=>orderItemName(it)+' x'+it.qty).join('; ');
-        rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', i===0?seen:'', i+1, i===0?prodNames:'', items, (o.gross||0).toFixed(2), o.discountPct||0, (o.discountAmount||0).toFixed(2), (o.total||0).toFixed(2), o.notes||'', '', i===0?(v.nextFollowUp||''):'', i===0?(v.notes||''):'', i===0?padsCell:'', i===0?padsDetail:'']);
+        rows.push([v.date, v.rep, UMCore.visitWith(v).join(' + '), type, channel, cname, c?c.cls||'':'', i===0?seen:'', i+1, i===0?prodNames:'', items, (o.gross||0).toFixed(3), o.discountPct||0, (o.discountAmount||0).toFixed(3), (o.total||0).toFixed(3), o.notes||'', '', i===0?(v.nextFollowUp||''):'', i===0?(v.notes||''):'', i===0?padsCell:'', i===0?padsDetail:'']);
       });
     }
   });
@@ -1187,7 +1187,7 @@ function buildClinicsCSV(){
     const callCount = vs.filter(v=>v.callOnly).length;
     const orderCount = vs.filter(v=>v.orderTaken).length;
     const rev = vs.reduce((s,v)=>s+(v.orderTotal||0),0);
-    rows.push([c.name, c.rep||'', c.cls||'', c.account||'', clinicIsRx(c)?(clinicIsDirect(c)?'Prescription + Direct sales':'Prescription'):clinicIsDirect(c)?'Direct sales':'', c.isNew?'Yes':'No', fieldCount, callCount, orderCount, rev.toFixed(2), lastVisit||'', c.nextFollowUp||'', followStatus(c.nextFollowUp), c.contact||'', c.phone||'', docStr, c.noSaleReason||'', c.profileNotes||'']);
+    rows.push([c.name, c.rep||'', c.cls||'', c.account||'', clinicIsRx(c)?(clinicIsDirect(c)?'Prescription + Direct sales':'Prescription'):clinicIsDirect(c)?'Direct sales':'', c.isNew?'Yes':'No', fieldCount, callCount, orderCount, rev.toFixed(3), lastVisit||'', c.nextFollowUp||'', followStatus(c.nextFollowUp), c.contact||'', c.phone||'', docStr, c.noSaleReason||'', c.profileNotes||'']);
   });
   return rows;
 }
@@ -1203,7 +1203,7 @@ function buildScorecardCSV(range){
   (currentUser.role==='supervisor' ? REPS : [currentUser.name]).forEach(r=>{
     // no range = everything (the export sheet's own choice), never the Report tab's current window
     const s = UMCore.computeRepScore(r, {visits: range ? UMCore.filterVisitsByRange(visits, range.from, range.to) : visits, clinics, tasks, today: todayStr()});
-    rows.push([s.rep, s.visits, s.orders, s.revenue.toFixed(2), s.conversion, s.covered, s.assignedCount, s.coveragePct, s.priorityCovered, s.priorityAssignedCount, s.priorityPct, s.overdue, s.tasksDone, s.tasksTotal]);
+    rows.push([s.rep, s.visits, s.orders, s.revenue.toFixed(3), s.conversion, s.covered, s.assignedCount, s.coveragePct, s.priorityCovered, s.priorityAssignedCount, s.priorityPct, s.overdue, s.tasksDone, s.tasksTotal]);
   });
   return rows;
 }

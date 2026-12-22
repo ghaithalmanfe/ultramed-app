@@ -20,8 +20,11 @@ function check(name, ok, info){ results.push((ok ? '✅' : '❌') + ' ' + name +
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
-const cents = x => Math.round(Number(String(x).replace(/[^0-9.-]/g, '')) * 100);
+const cents = x => Math.round(Number(String(x).replace(/[^0-9.-]/g, '')) * 1000);
 const PPL = [G, M, R];
+
+// amounts to the fils in every month: 3 screens rounding to 2 decimals would not agree with the lines
+files.forEach((f, i) => f.rows.slice(0, 7).forEach((r, k) => { const x = (((i * 7 + k * 13) % 9) + 1) / 1000; r[5] = Math.round((r[5] + x) * 1000) / 1000; r[6] = Math.round((r[6] + x) * 1000) / 1000; }));
 
 (async () => {
   await new Promise(r => server.listen(PORT, r));
@@ -34,7 +37,7 @@ const PPL = [G, M, R];
   };
   // the truth of the sales, from the lines: [date, document, 0, product, qty, net, net, 0, salesman, …]
   const sold = {}; files.forEach(f => { sold[f.m] = { all: 0 }; PPL.forEach(p => { sold[f.m][p] = 0; });
-    f.rows.forEach(r => { const p = PPL.find(x => SM[x] === r[8]), c = Math.round(r[5] * 100); sold[f.m][p] += c; sold[f.m].all += c; }); });
+    f.rows.forEach(r => { const p = PPL.find(x => SM[x] === r[8]), c = Math.round(r[5] * 1000); sold[f.m][p] += c; sold[f.m].all += c; }); });
   const T = new Date('2026-10-07T12:00:00').getTime();
   const v = (id, ts, o) => Object.assign({ id, ts, date: '2026-10-07', rep: M, clinicId: 'm1', clinicName: 'Harbor Sample Dental Clinic', products: [], notes: '', contacts: [{ name: 'Dr. X', role: 'Dentist' }] }, o);
   const extraVisits = [v('n1', T), v('n2', T + 4000), v('n3', T + 4 * 3600000), v('n4', T, { rep: R, clinicId: 'r1', orderOnly: true, orderTaken: true, orderTotal: 50 })];
@@ -69,7 +72,7 @@ const PPL = [G, M, R];
     const recs = await js('visits.map(v => ({ id: v.id, ts: v.ts, date: v.date, rep: v.rep, withReps: UMCore.visitWith(v), clinicId: v.clinicId, order: !!v.orderTaken, total: v.orderTotal || 0, remote: !!(v.orderOnly || v.callOnly) }))');
     const truth = m => { const all = recs.filter(x => x.date.startsWith(m)), month = all.filter(x => sup || x.rep === who), one = x => !x.remote && x.id !== 'n2';
       const field = all.filter(x => one(x) && (sup || x.rep === who || x.withReps.includes(who))), led = month.filter(one);   // on a joint visit both were there; the order is its lead's
-      return { visits: field.length, conv: led.length ? Math.round(led.filter(x => x.order).length / led.length * 100) : 0, logged: Math.round(month.reduce((s, x) => s + x.total, 0) * 100), orders: month.filter(x => x.order).length }; };
+      return { visits: field.length, conv: led.length ? Math.round(led.filter(x => x.order).length / led.length * 100) : 0, logged: Math.round(month.reduce((s, x) => s + x.total, 0) * 1000), orders: month.filter(x => x.order).length }; };
 
     const ppl = await js('REPS'), personVisits = (m, p) => recs.filter(x => x.date.startsWith(m) && !x.remote && x.id !== 'n2' && (x.rep === p || x.withReps.includes(p))).length;
     // every month, the 1st to its last day
@@ -89,7 +92,7 @@ const PPL = [G, M, R];
         put('management report visits', +near(pro, 'Field visits', -1), t.visits);
         put('management report sales', cents(near(pro, /^Achieved sales/, -1)), want);
         const hist = await js(`monthCloseData('${m}').reduce((a, r) => a + (r.target || 0), 0)`);
-        const tot = pro.indexOf('Total'); if(hist){ put('management report target', cents(pro[tot + 1]), hist * 100); put('management report target table', cents(pro[tot + 2]), want); }
+        const tot = pro.indexOf('Total'); if(hist){ put('management report target', cents(pro[tot + 1]), hist * 1000); put('management report target table', cents(pro[tot + 2]), want); }
         await js(`hideProReport()`);
       }
       await js(`renderMonthClose('${m}')`); const close = await words('#modalSheet, .modal-sheet, #modalBody, .modal');
@@ -99,9 +102,9 @@ const PPL = [G, M, R];
       if(m < '2026-09') continue;   // the main screen shows the running month and the one before
       await js(`closeModal(); switchView('today'); msShowMonth('${m}')`); await js('msWhenReady()');
       const home = await words('#view-today');
-      put('main screen sales', home.some(x => cents(x) === Math.round(want / 100) * 100 && /^[\d,]+$/.test(x)), true);
+      put('main screen sales', home.some(x => cents(x) === Math.round(want / 1000) * 1000 && /^[\d,]+$/.test(x)), true);
     }
-    check(`${tag}: ${MONTHS.length} whole months — every screen shows the same sales, visits and orders, equal to the invoice lines and the visits`, !bad.length, bad.length ? bad.slice(0, 12) : MONTHS.map(m => [m, sold[m][me] / 100, truth(m).visits]));
+    check(`${tag}: ${MONTHS.length} whole months — every screen shows the same sales, visits and orders, equal to the invoice lines and the visits`, !bad.length, bad.length ? bad.slice(0, 12) : MONTHS.map(m => [m, sold[m][me] / 1000, truth(m).visits]));
 
     // the running month, on every screen that shows it
     const N = '2026-10', t = truth(N), seen = {}, put = (name, where, val) => { (seen[name] = seen[name] || {})[where] = val; };
