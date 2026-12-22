@@ -183,10 +183,12 @@
   function fieldVisitsOf(list, who){
     var p = who == null ? null : [].concat(who);
     var all = dedupeVisits((list || []).filter(function(v){ return isFieldVisit(v) && (!p || p.some(function(r){ return repWasThere(v, r); })); })).unique, out = [], at = Object.create(null), twinned = {};
+    var near = function(a, b){ return !Number(a.ts) || !Number(b.ts) || Math.abs(a.ts - b.ts) <= 3600000 || (repWasThere(a, b.rep) && repWasThere(b, a.rep)); };
     all.forEach(function(v){
       var k = v.clinicId && !isEventVisit(v) ? v.date + '|' + v.clinicId : null, same = k ? at[k] || (at[k] = []) : [];
-      // the same joint visit logged by two of its people, each on their own phone: one visit (the record with the order stays)
-      var twin = same.find(function(i){ var o = out[i]; return o.rep !== v.rep && (repWasThere(o, v.rep) || repWasThere(v, o.rep)) && !twinned[i]; });
+      // the same joint visit logged by two of its people, each on their own phone: one visit (the record with the order
+      // stays) — each names the other, or they were saved within an hour of each other; else two visits of that day
+      var twin = same.find(function(i){ var o = out[i]; return o.rep !== v.rep && near(o, v) && (repWasThere(o, v.rep) || repWasThere(v, o.rep)) && !twinned[i]; });
       if(twin === undefined){ same.push(out.length); out.push(v); return; }
       twinned[twin] = 1; if(v.orderTaken && !out[twin].orderTaken) out[twin] = v;
     });

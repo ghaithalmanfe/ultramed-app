@@ -6277,6 +6277,7 @@ describe('a month runs from the 1st to its last day (owner\'s rule, every month)
     assert.deepEqual([n(both), n(both, 'A'), n(both, 'B'), n(both, ['A', 'B'])], [1, 1, 1, 1]);
     assert.equal(core.fieldVisitsOf(both)[0].orderTaken, true);
     assert.equal(n([v(1, 'A'), v(2, 'B')]), 2);
+    assert.equal(n([v(1, 'A', { ts: 1e12 }), v(2, 'B', { withRep: 'A', ts: 1e12 + 5 * 3600000 })], 'A'), 2); // her own visit in the morning, a joint one later
     assert.equal(n([v(1, 'A', { callOnly: true }), v(2, 'A', { orderOnly: true }), v(3, 'A')]), 1);
   });
   test('dedupeVisits: a double tap is one visit, a second visit the same day is another', () => {
