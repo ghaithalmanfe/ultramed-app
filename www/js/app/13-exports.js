@@ -145,7 +145,7 @@ function renderProDoc(){
       const b = reportRangeBounds();
       const coach = UMCore.coachInsights({ erpMtd: erpMtdMap(),from:b.from, to:b.to, today:todayStr(),
         repFilter: currentUser.role==='supervisor' ? 'all' : currentUser.name,
-        visits, clinics, targets: blendedTargets(), dayPlans});
+        visits, clinics, targets: coachTargets(), dayPlans});
       const levLabel = {act:'DO NOW', watch:'WATCH', good:'WORKING'};
       const levColor = {act:'#C0392B', watch:'#B9770E', good:'#1E8449'};
       return `<div style="margin:18px 0;">
@@ -271,6 +271,7 @@ en: {
   planIntro:'Auto-drafted from the most urgent findings — edit in the meeting and assign owners:',
   noData:'No data available for this period.', kd:'KD', week:'Week', total:'Total',
   kVisits:'Field visits', kSales:'Achieved sales', ofTarget:'of target', kSalesLogged:'Orders logged in the app', kCoverage:'Coverage', kReturns:'Returned', retDocs:'return invoices', kContacts:'Contacts seen',
+  execClosed:(ach,goal,pct)=>`The month closed at <b>${ach}</b> of the <b>${goal}</b> target (<b>${pct}%</b>).`,
   execTeam:(ach,goal,pct,fc)=>`The team has delivered <b>${ach}</b> of the <b>${goal}</b> monthly target (<b>${pct}%</b>). At the current pace the month is projected to close at <b>${fc}</b>.`,
   execStar:(rep,amt)=>`Standout performer: <b>${rep}</b> with ${amt}.`,
   execRisk:(txt)=>`Main risk to address: ${txt}`,
@@ -327,6 +328,7 @@ ar: {
   planIntro:'مسودة آلية من أكثر النتائج إلحاحاً — تُناقش في الاجتماع ويُحدد مسؤول لكل بند:',
   noData:'لا تتوفر بيانات لهذه الفترة.', kd:'د.ك', week:'الأسبوع', total:'الإجمالي',
   kVisits:'زيارات ميدانية', kSales:'المبيعات المحققة', ofTarget:'من التارغت', kSalesLogged:'الطلبات المسجّلة بالتطبيق', kCoverage:'التغطية', kReturns:'المرتجع', retDocs:'فاتورة مرتجع', kContacts:'جهات اتصال',
+  execClosed:(ach,goal,pct)=>`أقفل الشهر على <b>${ach}</b> من تارقت <b>${goal}</b> (بنسبة <b>${pct}%</b>).`,
   execTeam:(ach,goal,pct,fc)=>`حقق الفريق <b>${ach}</b> من الهدف الشهري البالغ <b>${goal}</b> (بنسبة <b>${pct}%</b>). وبالوتيرة الحالية يُتوقع إقفال الشهر عند <b>${fc}</b>.`,
   execStar:(rep,amt)=>`الأداء الأبرز: <b>${rep}</b> بمبيعات ${amt}.`,
   execRisk:(txt)=>`أهم خطر يجب معالجته: ${txt}`,
@@ -452,7 +454,8 @@ function buildMasterReportBody(lang, format){
   const rtl = lang === 'ar';
   const b = reportRangeBounds();
   const today = todayStr();
-  const m = getMonthDates(today);
+  const RM = reportMonthData(mtd); // the month this report's targets, sales and brands belong to
+  const m = getMonthDates(RM.today);
   const daysInMonth = m.length;
   const repFilter = currentUser.role === 'supervisor' ? reportRepFilter : currentUser.name;
   const repsList = repFilter === 'all' ? REPS.slice() : [repFilter];
@@ -492,7 +495,7 @@ function buildMasterReportBody(lang, format){
   const recTo = b.to ? (psTo && psTo < b.to ? psTo : b.to) : psTo;
   const rec = ps.length ? UMCore.reconcileErp({rows: allRows, visits, clinics, erpMap, repMap: repMapAll, from: recFrom, to: recTo, isExchange: isExchangeLine}) : null;
   const trend = ps.length ? UMCore.erpWeeklyTrend(rows, repMapAll) : [];
-  const coach = UMCore.coachInsights({ erpMtd: mtd,from: b.from, to: b.to, today, repFilter, visits, clinics, targets: blendedTargets(mtd), dayPlans});
+  const coach = UMCore.coachInsights({ erpMtd: mtd,from: b.from, to: b.to, today, repFilter, visits, clinics, targets: coachTargets(mtd), dayPlans});
   const cov = UMCore.clinicCoverage({from: b.from || m[0], to: b.to || today, today, repFilter, visits, clinics, dayPlans});
   const returns = UMCore.returnsAnalysis(rows, {clinics, erpMap, isExchange: isExchangeLine}); // branches unified; exchanges excluded
   const dateStr = new Date().toLocaleDateString(rtl ? 'ar' : 'en-US', {year:'numeric', month:'long', day:'numeric'});
@@ -513,16 +516,16 @@ function buildMasterReportBody(lang, format){
 
   // Per-rep target math, shared by exec summary and the targets table.
   const tstats = repsList.map(rep => {
-    const t = targets[rep] || {};
+    const t = RM.targets[rep] || {};
     if(!(t.revenue > 0)) return null;
-    const bm = officialRevenue(rep, mtd);
-    if(!bm.has) return { rep, goal: t.revenue, ach: null, src: null, fc: null, pace: null, state: 'nodata' };
+    const bm = RM.of(rep);
+    if(bm.basis !== 'erp') return { rep, goal: t.revenue, ach: null, src: null, fc: null, pace: null, state: 'nodata' };
     // Pace/forecast run on WORKING days (Sun–Thu) at the winning source's
     // as-of day, so a mid-month upload isn't measured against the calendar.
-    const mStart = today.slice(0,7) + '-01';
-    const monthEnd = today.slice(0,7) + '-' + String(daysInMonth).padStart(2,'0');
+    const mStart = RM.today.slice(0,7) + '-01';
+    const monthEnd = RM.today.slice(0,7) + '-' + String(daysInMonth).padStart(2,'0');
     const totalWork = UMCore.workingDaysBetween(mStart, monthEnd);
-    const worked = Math.max(1, UMCore.workingDaysBetween(mStart, bm.asOf || today));
+    const worked = Math.max(1, RM.past ? totalWork : UMCore.workingDaysBetween(mStart, bm.asOf || today)); // a month that is over closed at its figure;
     const fc = Math.round(bm.amount / worked * totalWork * 100) / 100;
     // the one pace rule (UMCore.paceOf): judged on the exact value, its percentage cut to a whole one on its word's side
     // (89.7 % prints 89 % and Behind — until the alerts review this table rounded first: 90 % and On pace)
@@ -538,12 +541,12 @@ function buildMasterReportBody(lang, format){
   const anyOfficial = tstats.some(x=>x.ach!=null);
   // the team's pace by the same rule (paceFor — the Today card's Team line): the sums to the latest day the people's
   // files reach. (Until 17 Nov the Total row's Pace column carried the % of the target instead.)
-  const teamP = anyOfficial ? paceFor(achSum, goalSum, tstats.reduce((m, x) => x.ach != null && x.asOf && (!m || x.asOf > m) ? x.asOf : m, null)) : null;
+  const teamP = anyOfficial ? paceFor(achSum, goalSum, RM.past ? RM.today : tstats.reduce((m, x) => x.ach != null && x.asOf && (!m || x.asOf > m) ? x.asOf : m, null)) : null;
 
   // 1 — executive summary
   let exec = '';
   if(tstats.length && anyOfficial){
-    exec += `<p style="margin:0 0 6px;">${L.execTeam(mrMoney(achSum,lang), mrMoney(goalSum,lang), goalSum?Math.round(achSum/goalSum*100):0, mrMoney(fcSum,lang))}</p>`;
+    exec += `<p style="margin:0 0 6px;">${(RM.past ? L.execClosed : L.execTeam)(mrMoney(achSum,lang), mrMoney(goalSum,lang), goalSum?Math.round(achSum/goalSum*100):0, mrMoney(fcSum,lang))}</p>`;
     const star = tstats.slice().filter(x=>x.ach!=null).sort((a,b)=>b.ach-a.ach)[0];
     if(star && star.ach > 0) exec += `<p style="margin:0 0 6px;">${L.execStar(esc(star.rep), mrMoney(star.ach,lang))}</p>`;
   } else if(tstats.length){
@@ -562,12 +565,12 @@ function buildMasterReportBody(lang, format){
     </tbody></table><div class="mr-note">${L.officialNote}</div>` : `<p class="mr-note">${L.noData}</p>`;
 
   const brandParts = repsList.map(rep=>{
-    const t = targets[rep]||{}; const bt = t.brands||{};
+    const t = RM.targets[rep]||{}; const bt = t.brands||{};
     const items = Object.entries(bt).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
     if(!items.length) return '';
     // Target per brand from the DSR, achieved per brand from the ERP sales files only.
-    const eb = erpBrandMtd(rep);
-    const bm = bestMonthRevenue(rep, mtd), bCut = bm.basis === 'erp' ? bm.asOf : null;   // a brand is judged by the one pace rule to the day her figure runs to
+    const eb = erpBrandRange(rep, m[0], RM.today);
+    const bm = RM.of(rep), bCut = bm.basis === 'erp' ? (RM.past ? RM.today : bm.asOf) : null;   // a brand is judged by the one pace rule to the day her figure runs to
     return `<h3 class="mr-rep">${esc(rep)}</h3><table class="mr-tbl">
       <thead><tr><th>${L.brandCol}</th><th>${L.target} (DSR)</th><th>${L.achieved} (${esc(bm.basis === 'erp' ? bm.src : 'ERP')})</th><th>${L.ach}</th></tr></thead><tbody>
       ${items.map(([br,tg])=>{
@@ -729,14 +732,10 @@ function buildMasterReportBody(lang, format){
     <ol class="mr-plan">${planItems.map(i=>`<li>☐ ${esc(mrCoachText(i, lang))}</li>`).join('')}</ol>` : `<p class="mr-note">${L.noData}</p>`;
 
   // Headline numbers on the cover so the report says something before page 2.
-  // Headline "achieved sales" — the OFFICIAL figure, identical to the targets
-  // table and the per-rep numbers: the DSR (the company's official monthly
-  // sales report) when it covers the current month, otherwise the ERP
-  // invoices. Summed per rep so the cover total always equals Mariam + Renova,
-  // and it never uses the raw invoice sum, which ignored the DSR entirely and
-  // showed "awaiting ERP" when only the DSR had been uploaded.
+  // Headline "achieved sales": the ERP sales of the period written above it, person by person — the Report tab's own
+  // figure. (It was always the running month's, whatever the period.) The % of target only beside a whole month.
   let officialSum = 0, officialAny = false;
-  repsList.forEach(rep => { const o = officialRevenue(rep, mtd); if(o.has){ officialSum += o.amount; officialAny = true; } });
+  repsList.forEach(rep => { const o = erpRevenueForRange(b.from, b.to, rep); if(o != null){ officialSum += o; officialAny = true; } });
   const erpSalesVal = officialAny ? Math.round(officialSum*100)/100 : null;
   const callsN = periodVisits.filter(v=>v.callOnly).length;
   const loggedOrdersN = periodVisits.filter(v=>v.orderTaken).length;
@@ -746,7 +745,7 @@ function buildMasterReportBody(lang, format){
     <div class="meta">${L.period}: ${periodTxt} <span class="num">(${winTxt})</span>${repFilter!=='all'?' · '+esc(repFilter):' · '+L.team} &nbsp;·&nbsp; ${L.generated}: ${dateStr} &nbsp;·&nbsp; ${L.preparedBy}: ${esc(currentUser.name||'')}</div>
     <div class="mr-cover-kpis">
       <div class="ck"><div class="n"><span class="num">${fieldVisitsN}</span></div><div class="l">${L.kVisits}</div></div>
-      <div class="ck"><div class="n">${erpSalesVal!=null?mrMoney(erpSalesVal,lang):'—'}</div><div class="l">${erpSalesVal!=null?L.kSales:L.kAwaitErp}${erpSalesVal!=null&&goalSum>0?` · <span class="num">${Math.round(achSum/goalSum*100)}%</span> ${L.ofTarget}`:''}</div></div>
+      <div class="ck"><div class="n">${erpSalesVal!=null?mrMoney(erpSalesVal,lang):'—'}</div><div class="l">${erpSalesVal!=null?L.kSales:L.kAwaitErp}${erpSalesVal!=null&&goalSum>0&&RM.whole?` · <span class="num">${Math.round(achSum/goalSum*100)}%</span> ${L.ofTarget}`:''}</div></div>
       <div class="ck"><div class="n"><span class="num">${cov.stats.coveragePct}%</span></div><div class="l">${L.kCoverage} (<span class="num">${cov.stats.visitedCount}/${cov.stats.totalClinics}</span>)</div></div>
       <div class="ck"><div class="n">${mrMoney(returns.total,lang)}</div><div class="l">${L.kReturns}</div></div>
     </div>
@@ -2330,17 +2329,18 @@ async function checkWipeBanner(){
 }
 function copyReport(){
   let rv = reportVisitsBase();
+  const fv = UMCore.dedupeVisits(rv.filter(v=>UMCore.isFieldVisit(v) && (reportRepFilter === 'all' || UMCore.repWasThere(v, reportRepFilter)))).unique; // the Report tab's own count
   if(reportRepFilter !== 'all') rv = rv.filter(v=>v.rep===reportRepFilter);
   const rangeLabel = periodLabel();
   let text = `UltraMed Visit Report — ${rangeLabel}${reportRepFilter!=='all' ? ' — '+reportRepFilter : ' — Team'}\n`;
-  text += `Visits logged: ${UMCore.dedupeVisits(rv.filter(v=>UMCore.isFieldVisit(v))).unique.length}\n`;
+  text += `Visits logged: ${fv.length}\n`;
   text += `Calls: ${rv.filter(v=>v.callOnly).length}\n`;
-  text += `Contacts seen: ${rv.reduce((s,v)=>s+UMCore.contactCount(v),0)}\n`;
+  text += `Contacts seen: ${fv.reduce((s,v)=>s+UMCore.contactCount(v),0)}\n`;
   text += `Orders taken: ${rv.filter(v=>v.orderTaken).length}\n`;
   text += `Orders logged in the app: ${UMCore.money(rv.reduce((s,v)=>s+(v.orderTotal||0),0))}\n`;   // the copied text is English: the core's own form
   text += `Clinics covered: ${new Set(rv.map(v=>v.clinicId)).size}\n\n`;
   const b = reportRangeBounds();
-  const coach = UMCore.coachInsights({ erpMtd: erpMtdMap(),from:b.from, to:b.to, today:todayStr(), repFilter:reportRepFilter, visits, clinics, targets: blendedTargets(), dayPlans});
+  const coach = UMCore.coachInsights({ erpMtd: erpMtdMap(),from:b.from, to:b.to, today:todayStr(), repFilter:reportRepFilter, visits, clinics, targets: coachTargets(), dayPlans});
   const actions = coach.filter(i=>i.level!=='good');
   if(actions.length){
     text += `Action list:\n`;

@@ -469,8 +469,8 @@ describe('rangeSummary', () => {
     assert.equal(s.tasksDue, 1); // done task excluded
     assert.equal(s.perRep.length, 2);
     assert.equal(s.perRep[0].rep, 'Mariam'); // sorted by revenue desc
-    assert.equal(s.contacts, 4); // 2 doctors + 1 phone contact + 1 doctor
-    assert.equal(s.perRep.find(r => r.rep === 'Mariam').contacts, 3);
+    assert.equal(s.contacts, 3); // seen = met on a field visit, as in the scorecard: 2 doctors + 1 doctor (the phone contact is a call)
+    assert.equal(s.perRep.find(r => r.rep === 'Mariam').contacts, 2);
     assert.equal(s.perRep.find(r => r.rep === 'Renova').contacts, 1);
   });
   test('filters by a single rep', () => {

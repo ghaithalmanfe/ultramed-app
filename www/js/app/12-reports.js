@@ -190,6 +190,19 @@ function reportRangeBounds(){
   if(reportRange===9999) return {from: null, to: null};
   return UMCore.periodBounds(reportRange, todayStr()); // a month = the 1st to its last day, the running one to today
 }
+// The month whose targets and sales a report on the chosen period shows: a whole earlier month → its own archived
+// targets and its own sales (the month report's figures); any other period → the running month's.
+// past: that month is over; whole: the period is one month, so its sales may stand against its target.
+function reportMonthData(mtd){
+  const wm = reportCustom && UMCore.wholeMonthOf(reportCustom.from, reportCustom.to), now = todayStr();
+  if(!wm || wm >= now.slice(0,7)) return { past: false, whole: !!wm || (!reportCustom && reportRange === 30), today: now, targets, of: rep => bestMonthRevenue(rep, mtd) };
+  const end = getMonthDates(wm+'-01').slice(-1)[0], own = {};
+  monthCloseData(wm).forEach(r => { if(r.t) own[r.rep] = r.t; });
+  const d = Object.assign({}, digestData(), { today: end, targets: own }), lines = UMCore.erpMtd(d);
+  return { past: true, whole: true, today: end, targets: own, of: rep => UMCore.monthAchievement(rep, d, lines) };
+}
+// the coach judges targets by the running month: never beside a period that ended before it
+function coachTargets(mtd){ const b = reportRangeBounds(); return b.to && b.to < todayStr().slice(0,7)+'-01' ? {} : blendedTargets(mtd); }
 // mtd (optional): the month's lines of everyone, worked out once by the Report's draw (renderReports, v126 speed)
 function renderCoach(mtd){
   const el = document.getElementById('coachCard');
@@ -198,7 +211,7 @@ function renderCoach(mtd){
   mtd = mtd || erpMtdMap();
   const insights = UMCore.coachInsights({ erpMtd: mtd,
     from: b.from, to: b.to, today: todayStr(), repFilter: reportRepFilter,
-    visits, clinics, targets: blendedTargets(mtd), dayPlans,
+    visits, clinics, targets: coachTargets(mtd), dayPlans,
   });
   const styles = {
     act:   {c:'var(--coral)',  ink:'var(--coral-ink)', label:'DO NOW'},
@@ -225,9 +238,9 @@ function renderReports(){
   const mtd = erpMtdMap();
   renderCoach(mtd);
   let rv = reportVisitsBase();
+  // visits: those she was on, as in the scorecards (a joint one counts for each of them); a double tap is one visit
+  const fv = UMCore.dedupeVisits(rv.filter(v=>isFieldVisit(v) && (reportRepFilter === 'all' || UMCore.repWasThere(v, reportRepFilter)))).unique;
   if(reportRepFilter !== 'all') rv = rv.filter(v=>v.rep===reportRepFilter);
-  // a visit saved twice by a double tap is one visit, as in the scorecards and the management report
-  const fv = UMCore.dedupeVisits(rv.filter(isFieldVisit)).unique;
   document.getElementById('repVisits').textContent = fv.length;
   document.getElementById('repContacts').textContent = fv.reduce((s,v)=>s+UMCore.contactCount(v),0);
   document.getElementById('repOrders').textContent = rv.filter(v=>v.orderTaken).length;
@@ -257,7 +270,8 @@ function renderReports(){
     const cmpBounds = reportRangeBounds();
     const rows = REPS.map(r=>{
       const rvr = base.filter(v=>v.rep===r);
-      return {rep:r, visits:UMCore.dedupeVisits(base.filter(v=>isFieldVisit(v) && UMCore.repWasThere(v, r))).unique.length, // everyone who was there, as in the scorecards revenue:rvr.reduce((s,v)=>s+(v.orderTotal||0),0),
+      // visits: everyone who was there, as in the scorecards
+      return {rep:r, visits:UMCore.dedupeVisits(base.filter(v=>isFieldVisit(v) && UMCore.repWasThere(v, r))).unique.length, revenue:rvr.reduce((s,v)=>s+(v.orderTotal||0),0),
         erp: erpRevenueForRange(cmpBounds.from, cmpBounds.to, r), tgt: cmpBounds.to && cmpBounds.to < todayStr().slice(0,7)+'-01' ? null : targetPct(r, mtd)}; // the running month's target never beside an earlier month's sales
     });
     const teamVisits = UMCore.dedupeVisits(base.filter(isFieldVisit)).unique.length; // a joint visit is one visit for the team

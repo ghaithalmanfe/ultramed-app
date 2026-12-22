@@ -492,7 +492,7 @@ function visitLogRows(){
 }
 function renderVisitLog(){
   const rows = visitLogRows();
-  const fieldVisits = rows.filter(isFieldVisit);
+  const fieldVisits = UMCore.dedupeVisits(rows.filter(isFieldVisit)).unique; // a double tap is one visit, as on every other screen
   const orderOnly = rows.filter(v=>v.orderOnly);
   const calls = rows.filter(v=>v.callOnly);
   const orders = rows.filter(v=>v.orderTaken);
@@ -505,7 +505,7 @@ function renderVisitLog(){
       ${pads?`<div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>${I('pill')} <span>Prescription pads given</span></span><span>${pads}</span></div>`:''}
       ${orderOnly.length?`<div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Phone/remote orders</span><span>${orderOnly.length}</span></div>`:''}
       ${calls.length?`<div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>${I('phone')} Calls logged</span><span>${calls.length}</span></div>`:''}
-      <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Contacts seen</span><span>${rows.reduce((s,v)=>s+UMCore.contactCount(v),0)}</span></div>
+      <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Contacts seen</span><span>${fieldVisits.reduce((s,v)=>s+UMCore.contactCount(v),0)}</span></div>
       <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:4px;"><span>Clinics covered</span><span>${uniqueClinics}</span></div>
       <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:2px;"><span>Orders taken</span><span>${orders.length}</span></div>
       <div class="row-between" style="font-size:12.5px; color:var(--muted); margin-top:2px;"><span>Orders logged in the app</span><span>${money(revenue)}</span></div>

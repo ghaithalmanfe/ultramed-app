@@ -254,8 +254,8 @@
     const orders = led.filter(v=>v.orderTaken).length;
     const revenue = led.reduce((s,v)=>s+(v.orderTotal||0),0);
     const contacts = attendedField.reduce((s,v)=>s+contactCount(v),0);
-    const ledField = led.filter(isFieldVisit).length;
-    const fieldOrders = led.filter(v=>isFieldVisit(v)&&v.orderTaken).length;
+    const ledFieldList = dedupeVisits(led.filter(isFieldVisit)).unique, ledField = ledFieldList.length;
+    const fieldOrders = ledFieldList.filter(v=>v.orderTaken).length;
     return {
       visits: attendedField.length, orders, revenue, contacts,
       calls: led.filter(v=>v.callOnly).length,
@@ -362,12 +362,16 @@
   function rangeSummary(from, to, repFilter, data){
     const wantRep = r => repFilter === 'all' || r === repFilter;
     const vis = filterVisitsByRange(data.visits, from, to).filter(v => wantRep(v.rep));
-    const fieldVisits = dedupeVisits(vis.filter(v => !v.orderOnly && !v.callOnly)).unique; // a double-tapped visit is one visit, as in the scorecard
+    // the scorecard's and the main screen's rule: her visits = the field visits she was on (a joint one counts for each
+    // of them, once for the team; a double tap is one), her conversion = the visits she logged that took an order
+    const field = dedupeVisits(filterVisitsByRange(data.visits, from, to).filter(isFieldVisit)).unique;
+    const fieldVisits = field.filter(v => repFilter === 'all' || repWasThere(v, repFilter));
+    const led = field.filter(v => wantRep(v.rep));
     const calls = vis.filter(v => v.callOnly);
     const orders = vis.filter(v => v.orderTaken);
     const revenue = vis.reduce((s, v) => s + (v.orderTotal || 0), 0);
     const discount = vis.reduce((s, v) => s + (v.orderDiscount || 0), 0);
-    const contacts = vis.reduce((s, v) => s + contactCount(v), 0);
+    const contacts = fieldVisits.reduce((s, v) => s + contactCount(v), 0);
     const clinicsCovered = new Set(vis.map(v => v.clinicId)).size;
     let planned = 0;
     Object.keys(data.dayPlans || {}).forEach(d => {
@@ -385,16 +389,19 @@
     // consistent with the top-level fieldVisits and the scorecard.
     const byRep = Object.create(null);
     vis.forEach(v => {
-      const r = byRep[v.rep] || (byRep[v.rep] = { rep: v.rep, visits: 0, orders: 0, revenue: 0, contacts: 0 });
-      if(!v.orderOnly && !v.callOnly) r.visits++;
+      const r = byRep[v.rep] || (byRep[v.rep] = { rep: v.rep, visits: 0, led: 0, withOrder: 0, orders: 0, revenue: 0, contacts: 0 });
       if(v.orderTaken) r.orders++;
       r.revenue += v.orderTotal || 0;
-      r.contacts += contactCount(v);
+    });
+    Object.keys(byRep).forEach(n => {
+      const r = byRep[n], hers = field.filter(v => repWasThere(v, n)), own = field.filter(v => v.rep === n);
+      r.visits = hers.length; r.led = own.length; r.withOrder = own.filter(v => v.orderTaken).length;
+      r.contacts = hers.reduce((s, v) => s + contactCount(v), 0);
     });
     return {
       totalActivity: vis.length, fieldVisits: fieldVisits.length, calls: calls.length,
       orders: orders.length, revenue, discount, contacts, clinicsCovered,
-      conversion: fieldVisits.length ? Math.round(fieldVisits.filter(v => v.orderTaken).length / fieldVisits.length * 100) : 0, // phone orders are not visits that ordered
+      conversion: led.length ? Math.round(led.filter(v => v.orderTaken).length / led.length * 100) : 0, // phone orders are not visits that ordered
       planned, events: events.length, followUpsDue: followUpsDue.length, tasksDue: tasksDue.length,
       perRep: Object.values(byRep).sort((a, b) => b.revenue - a.revenue),
     };
@@ -641,9 +648,9 @@
 
     // 9. One rep converts far better than another → pair them up (team view only).
     if(repFilter === 'all' && s.perRep.length >= 2){
-      const enough = s.perRep.filter(r => r.visits >= 5);
+      const enough = s.perRep.filter(r => r.led >= 5);
       if(enough.length >= 2){
-        const conv = r => Math.round(r.orders / r.visits * 100);
+        const conv = r => Math.round(r.withOrder / r.led * 100);
         const sorted = enough.slice().sort((a, b) => conv(b) - conv(a));
         const top = sorted[0], low = sorted[sorted.length - 1];
         if(conv(top) - conv(low) >= 25){
