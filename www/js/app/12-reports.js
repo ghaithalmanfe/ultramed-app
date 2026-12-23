@@ -220,16 +220,11 @@ function renderCoach(mtd){
   };
   el.innerHTML = `<div class="coach-card"><img class="coach-robot" src="img/robot.svg" alt="" width="96" height="110"><div class="coach-list">` + insights.map(i=>{
     const st = styles[i.level] || styles.watch;
-    return `<div class="coach-item lv-${i.level || 'watch'}">
-      <div style="display:flex; gap:10px; align-items:baseline;">
-        <span style="font-size:17px;">${i.icon}</span>
-        <div style="flex:1; min-width:0;">
-          <div style="font-weight:700; font-size:13.5px;">${esc(i.title)}
-            <span class="coach-tag" style="color:${st.ink};">${st.label}</span></div>
-          <div style="font-size:12.5px; color:var(--muted); line-height:1.55; margin-top:3px;">${esc(i.detail)}</div>
-        </div>
-      </div>
-    </div>`;
+    // one line each; a tap says why and what to do (v140)
+    return `<details class="coach-item lv-${i.level || 'watch'}" data-key="${esc(i.key || '')}">
+      <summary><span class="ci" aria-hidden="true">${i.icon}</span><span class="ct">${esc(i.title)}</span><span class="coach-tag" style="color:${st.ink};">${st.label}</span></summary>
+      <div class="cw">${esc(i.detail)}</div>
+    </details>`;
   }).join('') + `</div></div>`;
 }
 // ---- From visit to invoice (the owner's rule of 22 Dec) ----

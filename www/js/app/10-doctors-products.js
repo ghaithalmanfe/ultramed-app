@@ -1662,7 +1662,7 @@ function renderClinicAnalysis(){
       // gold from 50 %, whatever the day of the month)
       const cP = paceFor(cd.act, cd.tgt, bm.asOf);
       return `<div class="card ca-row" style="margin-bottom:10px;">
-        <div class="row-between">
+        <div class="row-between ca-top">
           <div style="display:flex; gap:8px; align-items:center;">
             <span class="cls cls-${clsKey(cd.cls)}">${esc(cd.cls||'-')}</span>
             <div>
@@ -1676,13 +1676,15 @@ function renderClinicAnalysis(){
           </div>
         </div>
         <div style="height:6px; border-radius:3px; background:var(--paper); overflow:hidden; margin:8px 0;"><div style="width:${barPct}%; height:100%; background:${cP && cP.state === 'reached'?'var(--sage)':'var(--teal)'};"></div></div>
-        ${cd.opps.length?`<div style="font-size:12.5px; margin-bottom:6px;"><b>🎯 Sell next:</b> ${cd.opps.slice(0,3).map(o=>`${esc(o.brand)} <span class="num" style="color:var(--coral-ink);">${money(o.gap)}</span>`).join(' · ')}</div>${cd.topPlan?`<div style="display:flex; gap:6px; align-items:center; margin-bottom:6px; overflow:hidden;">
+        ${cd.opps.length?`<div style="font-size:12.5px; margin-bottom:6px;"><b>🎯 Sell next:</b> ${cd.opps.slice(0,3).map(o=>`${esc(o.brand)} <span class="num" style="color:var(--coral-ink);">${money(o.gap)}</span>`).join(' · ')}</div>${cd.topPlan?`<div style="display:flex; gap:12px; align-items:center; margin:10px 0 8px;">
           ${cd.topPlan.slice(0,3).map(x=>`<div style="position:relative;">${playbookThumb(x.product, 42)}<span style="position:absolute; top:-5px; inset-inline-end:-5px; background:var(--teal); color:var(--on-green); font-size:9.5px; font-weight:800; border-radius:99px; padding:1px 5px;">×${x.units}</span></div>`).join('')}
           <div style="font-size:11px; color:var(--teal); font-weight:600; min-width:0;">${esc(cd.opps[0].brand)}</div>
         </div>`:''}`:`<div style="font-size:12.5px; color:var(--sage-ink); margin-bottom:6px;">🏆 Clinic target fully covered</div>`}
+        ${cd.docs.length || cd.contact || cd.notes.length ? `<details class="ca-more"><summary>${msT('Doctors & notes')}</summary>` : ''}
         ${cd.docs.length?`<div style="font-size:12px; color:var(--muted); margin-bottom:4px;">👨‍⚕️ ${cd.docs.slice(0,4).map(d=>esc(d.name)+(d.title?` <span style="font-size:10.5px;">(${esc(d.title)})</span>`:'')).join(' · ')}${cd.docs.length>4?` +${cd.docs.length-4}`:''}</div>`:''}
         ${cd.contact?`<div style="font-size:12px; color:var(--muted); margin-bottom:4px;">📇 ${esc(cd.contact)}</div>`:''}
         ${cd.notes.length?`<div style="font-size:11.5px; color:var(--muted); border-top:1px dashed var(--line); padding-top:5px; margin-top:5px;">${cd.notes.map(n=>`📝 <i>${fmtDate(n.date)}:</i> ${esc(n.txt)}`).join('<br>')}</div>`:''}
+        ${cd.docs.length || cd.contact || cd.notes.length ? '</details>' : ''}
         <div style="display:flex; gap:6px; margin-top:8px;">
           <button class="chip small" onclick="openClinicAllocDetail('${jsArg(cd.id)}')">📊 Brand plan</button>
           <button class="chip small" onclick="openClinicDetail('${jsArg(cd.id)}')">${I('file')} Clinic file</button>
@@ -1770,15 +1772,15 @@ function renderPlaybookGrid(){
   const untaggedCard = untagged.length ? `
     <div class="card" style="grid-column:1/-1; border-inline-start:4px solid var(--gold);">
       <div style="font-weight:700; font-size:14px;">🏷️ ${untagged.length} doctor${untagged.length===1?'':'s'} without a specialty</div>
-      <div style="color:var(--muted); font-size:12px; margin:2px 0 8px;">Recorded by the team but not tagged yet — tap a specialty to file each one.</div>
       ${untagged.slice(0,12).map(u=>`
-        <div style="padding:7px 0; border-top:1px solid var(--line);">
-          <div style="font-size:13.5px; font-weight:600;">${esc(u.name)} <span style="color:var(--muted); font-weight:400; font-size:12px;">· ${esc(u.clinic)}</span></div>
+        <details class="utg">
+          <summary><span dir="auto">${esc(u.name)}</span><small dir="auto">${esc(u.clinic)}</small></summary>
           <div class="chip-row" style="margin-top:5px;">${SPECIALTIES.map(t=>`<div class="chip small" onclick="tagDoctorSpecialty('${jsArg(u.clinicId)}','${jsArg(u.docId)}','${jsArg(t)}')">${SPECIALTY_PLAYBOOK[t].icon} ${esc(t)}</div>`).join('')}</div>
-        </div>`).join('')}
+        </details>`).join('')}
       ${untagged.length>12?`<div style="color:var(--muted); font-size:12px; text-align:center; padding-top:6px;">+${untagged.length-12} more — tag these first</div>`:''}
     </div>` : '';
-  document.getElementById('playbookGrid').innerHTML = untaggedCard + SPECIALTIES.map(sp=>{
+  // the guides come first: they are what the page is for
+  document.getElementById('playbookGrid').innerHTML = SPECIALTIES.map(sp=>{
     const pb = SPECIALTY_PLAYBOOK[sp];
     const n = counts[sp]||0;
     return `<div class="tile" onclick="openPlaybook('${jsArg(sp)}')">
@@ -1786,7 +1788,7 @@ function renderPlaybookGrid(){
       <div class="tname">${esc(sp)}</div>
       <div class="tsub">${n?n+' in your clinics':'No doctors tagged yet'}</div>
     </div>`;
-  }).join('');
+  }).join('') + untaggedCard;
 }
 async function tagDoctorSpecialty(clinicId, docId, title){
   const c = clinics.find(x=>x.id===clinicId);
