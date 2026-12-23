@@ -58,6 +58,12 @@ function modalFrame(inner){
     }
   }catch(e){ console.error('sheet frame', e); }
 }
+// Night or day colours: this device's own choice, kept here only (the inline script in <head> reads it before the first paint).
+function setLook(look){
+  const l = look || (document.documentElement.dataset.look === 'night' ? 'day' : 'night');
+  document.documentElement.dataset.look = l; try{ localStorage.setItem('um_look', l); }catch(e){}
+  const m = document.querySelector('meta[name="theme-color"]'); if(m) m.content = l === 'night' ? '#0A1410' : '#FBF8F2';
+}
 function closeModal(){ document.getElementById('modalBack').classList.remove('show'); }
 // ---- Long lists in pages (v126 speed, part 4) ----
 // A long list — the Doctors list, the clinic analysis' clinics, the coverage review's clinics — draws its first rows,

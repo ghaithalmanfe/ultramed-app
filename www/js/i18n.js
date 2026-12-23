@@ -2073,6 +2073,7 @@
     'this month, the whole team': 'هذا الشهر، للفريق كله',
     'Conversion to an order': 'التحويل إلى طلبية',
     'Orders logged in the app': 'الطلبات المسجّلة بالتطبيق',
+    'Day or night colours': 'ألوان النهار أو الليل',
     'From visit to invoice': 'من الزيارة إلى الفاتورة',
     'From visits': 'من الزيارات',
     'Waiting for the invoice': 'بانتظار الفاتورة',
