@@ -365,7 +365,7 @@ const SEP_OFFSET = new Date('2026-09-21T10:00:00').getTime() - Date.now();
   // RE-4: copy-as-text counts field visits
   await A.boot('Dr. Ghaith', 'supervisor');
   const re4 = await A.page.evaluate(() => { switchView('reports'); reportRepFilter='all'; reportRange = 9999; reportCustom = null; renderReports(); const rv = reportVisitsBase(); const field = rv.filter(v=>UMCore.isFieldVisit(v)).length; let txt=''; const orig = navigator.clipboard; try{ txt = (function(){ let rv2 = reportVisitsBase(); if(reportRepFilter!=='all') rv2 = rv2.filter(v=>v.rep===reportRepFilter); return rv2; })().length; }catch(e){} return { total: rv.length, field }; });
-  const re4txt = await A.page.evaluate(() => { const fn = copyReport.toString(); return /isFieldVisit/.test(fn); });
+  const re4txt = await A.page.evaluate(() => { const fn = copyReport.toString(); return /isFieldVisit|fieldVisitsOf/.test(fn); });
   check('RE-4: "Visits logged" in copy-as-text counts field visits only', re4txt && re4.field < re4.total, re4);
   // RE-5: master report total row equals the deduped team count
   const re5 = await A.page.evaluate(() => { reportRange = 9999; reportCustom = null; const html = buildMasterReportBody('en', 'full'); const m = html.match(/<td><span class="num"><b>(\d+)<\/b><\/span><\/td>/); const b = reportRangeBounds(); const pv = UMCore.filterVisitsByRange(visits, b.from, b.to); const team = UMCore.dedupeVisits(pv.filter(v=>UMCore.isFieldVisit(v))).unique.length; return { total: m && +m[1], team }; });
