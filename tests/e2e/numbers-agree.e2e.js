@@ -84,10 +84,10 @@ files.forEach((f, i) => f.rows.slice(0, 7).forEach((r, k) => { const x = (((i * 
       put('report orders', +(await text('repOrders')), t.orders);
       put('report visits', +(await text('repVisits')), t.visits);
       if(sup){
-        const rows = await page.evaluate(() => [...document.querySelectorAll('#teamCompareCard .cmp-table .compare-row')].map(r => [...r.children].map(c => c.textContent.trim())));
-        PPL.forEach(p => put('team comparison sales ' + p, cents(rows.find(r => r[0] === p)[3]), sold[m][p]));
-        const team = rows.find(r => r[0] === 'Team');
-        put('team comparison visits', +team[1], t.visits); put('team comparison logged', cents(team[2]), t.logged); put('team comparison sales', cents(team[3]), want);
+        // one card per person and one for the team (v134: they were in four places)
+        const cards = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#scorecards .score-card')].map(c => [c.dataset.rep, { sold: c.querySelector('[data-fig="sales"] .n').textContent, fn: [...c.querySelectorAll('.fn-r b')].map(b => +b.textContent), phone: +((c.querySelector('.fn-x') || { innerText: '' }).innerText.match(/\+(\d+) by phone/) || [0, 0])[1] }])));
+        PPL.forEach(p => put('card sales ' + p, cents(cards[p].sold), sold[m][p]));
+        put('team card visits', cards.team.fn[0], t.visits); put('team card orders', cards.team.fn[1] + cards.team.phone, t.orders); put('team card sales', cents(cards.team.sold), want);
         await js('showProReport()'); const pro = await words('#proreport');
         put('management report visits', +near(pro, 'Field visits', -1), t.visits);
         put('management report sales', cents(near(pro, /^Achieved sales/, -1)), want);
@@ -117,7 +117,7 @@ files.forEach((f, i) => f.rows.slice(0, 7).forEach((r, k) => { const x = (((i * 
     put('sales', 'report', cents(await text('repRevenue'))); put('visits', 'report', +(await text('repVisits')));
     if(sup) put('overdue', 'report', +(await text('repOverdue')));
     // from visit to invoice: the visits of every other card, the orders of the conversion, never more invoices than orders
-    const fn = await page.evaluate(() => [...document.querySelectorAll('#repFunnel .fn-card')].map(c => [c.dataset.rep, ...[...c.querySelectorAll('.fn-r b')].map(b => +b.textContent), (c.querySelector('.fn-x') || { innerText: '' }).innerText.match(/\d+/g) || []]));
+    const fn = await page.evaluate(() => [...document.querySelectorAll('#scorecards .fn-card:not([data-rep="team"])')].map(c => [c.dataset.rep, ...[...c.querySelectorAll('.fn-r b')].map(b => +b.textContent), (c.querySelector('.fn-x') || { innerText: '' }).innerText.replace(/\+\d+ by phone/, '').match(/\d+/g) || []]));
     const fnBad = fn.filter(([p, n, o, i, open]) => { const led = recs.filter(x => x.date.startsWith(N) && x.rep === p && !x.remote && x.id !== 'n2');
       return n !== personVisits(N, p) || o !== led.filter(x => x.order).length || i + open.reduce((a, x) => a + +x, 0) !== o; });
     check(`${tag}: from visit to invoice — each person's visits, orders, invoiced + waiting + not invoiced add up`, fn.length === (sup ? ppl.length : 1) && !fnBad.length, fn);

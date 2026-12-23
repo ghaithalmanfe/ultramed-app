@@ -56,6 +56,7 @@ function buildNarrative(rep, s, prev){
       action:`Clear open tasks at the start of each day before new ones pile on top.`},
   ];
 
+  if(!repTasks.length) metrics.pop(); // no tasks given: nothing to say about them
   const strengths = metrics.filter(m=>m.val>=m.target).sort((a,b)=>(b.val-b.target)-(a.val-a.target));
   const opportunities = metrics.filter(m=>m.val<m.target).sort((a,b)=>(a.val-a.target)-(b.val-b.target));
   if(overdue===0){ strengths.unshift({label:'Follow-up discipline', good:`Zero overdue follow-ups — nothing is falling through the cracks.`}); }

@@ -266,7 +266,9 @@
     const attendedField = fieldVisitsOf(visitList, repName);
     const assigned = clinics.filter(c=>c.rep===repName && c.cls!=='Closed');
     const priorityAssigned = assigned.filter(c=>c.cls==='A'||c.cls==='B');
-    const coveredIds = new Set(attendedField.map(v=>v.clinicId));
+    // coverage: of her own clinics, those visited — a colleague's clinic seen on a joint visit never makes it more than 100 % (v134)
+    const ownIds = new Set(assigned.map(c=>c.id));
+    const coveredIds = new Set(attendedField.map(v=>v.clinicId).filter(id=>ownIds.has(id)));
     const priorityIds = new Set(priorityAssigned.map(c=>c.id));
     const priorityCovered = [...coveredIds].filter(id=>priorityIds.has(id)).length;
     const orders = led.filter(v=>v.orderTaken).length;

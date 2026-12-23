@@ -352,10 +352,6 @@
   .alertrow{display:flex; gap:10px; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--border-subtle); font-size:14px; line-height:1.5;}
   .alertrow:last-child{border-bottom:none;}
   .alertrow .ae{font-size:17px; flex-shrink:0;}
-  .compare-row{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; font-size:13.5px;}
-  .compare-row.c4{grid-template-columns:1.2fr 0.7fr 1fr 1fr;}
-  .compare-row.c5{grid-template-columns:1.1fr 0.6fr 0.9fr 0.9fr 0.7fr;}
-  .compare-row .h{font-weight:600; color:var(--text-secondary); font-size:11px; text-transform:uppercase; letter-spacing:.06em;}
 
   /* ---- Figures: KPI tiles, bars ---- */
   .kpi-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;}
@@ -371,7 +367,7 @@
   .bar-row .bar-label{display:flex; justify-content:space-between; font-size:13px; font-weight:500; margin-bottom:6px;}
   .ord-link{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; margin-top:5px; color:var(--muted);}
   .ord-link .svgi{width:16px; height:16px; flex:none;} .ord-link.ok{color:var(--teal-ink, #0F6B57);} .ord-link.no{color:var(--coral-ink);} .ord-link.wait{color:var(--gold-ink);}
-  #repFunnel{display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px 22px;} .fn-h{display:flex; justify-content:space-between; font-size:15px; margin-bottom:6px;}
+  .fn-card{margin:4px 0 12px;} .score-card .kpi[data-fig="sales"]{grid-column:1/-1;}
   .fn-r{display:grid; grid-template-columns:72px 1fr 34px; gap:8px; align-items:center; font-size:13px; min-height:28px;} .fn-r i{height:16px; border-radius:8px; background:var(--surface-sunken); overflow:hidden;} .fn-r u{display:block; height:100%; border-radius:8px;} .fn-r b{text-align:end;}
   .fn-r .v{background:#BFD8CC;} .fn-r .o{background:#5BA88F;} .fn-r .i{background:#0B4A3B;} .fn-x{display:flex; flex-wrap:wrap; gap:4px 14px; min-height:44px; align-items:center; background:none; border:0; padding:0; cursor:pointer; font:inherit;} .fn-x .ord-link{margin:0;}
   .bar-track{height:8px; background:var(--surface-sunken); border-radius:var(--radius-pill); overflow:hidden;}
@@ -2270,7 +2266,8 @@
   }
   #repCustomRow{border-radius:var(--p-radius); box-shadow:var(--p-shadow); border-color:rgba(16,24,40,.05);}
   .rep-figs{margin-bottom:14px;}
-  .rep-figs .k{min-width:0;}
+  .rep-figs .k{min-width:0;} .rep-figs .rep-rev{grid-column:span 2;}
+  summary.guidance-head{cursor:pointer; min-height:44px; display:flex; align-items:center; gap:6px; margin:0;} summary.guidance-head::after{content:'+'; margin-inline-start:auto; font-size:18px;} details[open] > summary.guidance-head::after{content:'–';}
   .rep-rev #repErpRow{grid-column:1 / -1; font-size:12px; color:var(--p-muted); line-height:1.4; margin-top:2px;}
   @media (min-width:1024px){
     .rep-figs{grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px;}
@@ -2295,16 +2292,6 @@
     .coach-robot{display:block; width:110px; height:auto; position:sticky; top:120px;}
   }
   /* the team comparison: person cards on a phone, a table on a laptop (one of the two is display:none) */
-  .cmp-cards{display:none; flex-direction:column; gap:8px;}
-  .cmp-card{border:1px solid var(--p-line); border-radius:14px; padding:10px 12px; background:#FBFCFD;}
-  .cmp-card.team{background:var(--p-mint-soft); border-color:#CFE9DD;}
-  .cmp-n{font-weight:700; font-size:14.5px; margin-bottom:6px; color:var(--p-ink);}
-  .cmp-g{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 12px;}
-  .cmp-g > span{display:flex; justify-content:space-between; gap:8px; font-size:12.5px; color:var(--p-muted);}
-  .cmp-g > span b{color:var(--p-ink);}
-  @media (max-width:719px){ .cmp-cards{display:flex;} .cmp-table{display:none;} #teamCompareCard{background:none; border:none; box-shadow:none; padding:0;} }
-  #teamCompareCard{border-radius:var(--p-radius); box-shadow:var(--p-shadow); border-color:rgba(16,24,40,.05);}
-  .compare-row{align-items:center;}
   /* score cards */
   .score-card{border-radius:var(--p-radius); box-shadow:var(--p-shadow); border-color:rgba(16,24,40,.05);}
   .kpi-grid .kpi{background:#F7FAF9; border:1px solid var(--p-line); border-radius:14px;}
@@ -2999,35 +2986,30 @@
       </div>
       <button class="btn" style="margin-top:10px; padding:11px;" onclick="applyReportCustomRange()">Show this period</button>
     </div>
-    <div class="section-title" style="margin-top:0;"><span><svg class="svgi" aria-hidden="true"><use href="#i-compass"/></svg> Sales coach — read this first</span></div>
-    <div class="nudge" data-nudge="reports-coach" style="margin-bottom:10px;">The numbers below are summarized here as actions: red = do now, orange = keep an eye, green = working, do more of it.</div>
-    <div id="coachCard" style="margin-bottom:16px;"></div>
     <!-- the period's figures as the home screen's figure cards (each value has its id, as before) -->
     <div class="kpi4 rep-figs">
+      <div class="k rep-rev"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-chart"/></svg></div><div class="kn" id="repRevenue">0.000 KD</div><div class="kl" id="repRevenueLabel">Sales — waiting for the ERP file</div>
+        <div id="repErpRow" style="display:none;"><span id="repErpRevenue"></span></div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-calendar"/></svg></div><div class="kn" id="repVisits">0</div><div class="kl">Visits logged</div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-users"/></svg></div><div class="kn" id="repContacts">0</div><div class="kl">Contacts seen</div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-cart"/></svg></div><div class="kn" id="repOrders">0</div><div class="kl">Orders taken</div></div>
-      <div class="k rep-rev"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-chart"/></svg></div><div class="kn" id="repRevenue">0.000 KD</div><div class="kl" id="repRevenueLabel">Sales — waiting for the ERP file</div>
-        <div id="repErpRow" style="display:none;"><span id="repErpRevenue"></span></div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-gift"/></svg></div><div class="kn" id="repDiscount">0.000 KD</div><div class="kl">Discount given</div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-building"/></svg></div><div class="kn" id="repClinics">0</div><div class="kl">Clinics covered</div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-alert"/></svg></div><div class="kn" id="repOverdue">0</div><div class="kl">Overdue follow-ups</div></div>
     </div>
+    <div class="section-title" style="margin-top:0;"><span><svg class="svgi" aria-hidden="true"><use href="#i-compass"/></svg> Sales coach — read this first</span></div>
+    <div class="nudge" data-nudge="reports-coach" style="margin-bottom:10px;">The numbers below are summarized here as actions: red = do now, orange = keep an eye, green = working, do more of it.</div>
+    <div id="coachCard" style="margin-bottom:16px;"></div>
+    <div class="section-title">Performance evaluation</div>
+    <div id="scorecards"></div>
     <div id="chartsWrap"></div>
 
-    <div class="section-title" id="teamCompareTitle" style="display:none;">Team comparison</div>
-    <div class="card" id="teamCompareCard" style="display:none;"></div>
-    <div class="section-title">From visit to invoice</div>
-    <div class="card" id="repFunnel"></div>
     <div class="section-title">Top products discussed</div>
     <div class="card" id="repTopProducts"></div>
 
     <div class="section-title">Why orders weren't placed</div>
     <div class="card" id="repNoOrder"></div>
 
-    <div class="section-title">Performance evaluation</div>
-    <div class="nudge" data-nudge="reports-perf" style="margin-bottom:12px;">📈 Numbers aren’t a verdict — they’re a map. Every metric below is something you can move this week.</div>
-    <div id="scorecards"></div>
 
     <button class="btn secondary" onclick="openReportTools()"><svg class="svgi" aria-hidden="true"><use href="#i-share"/></svg> Export &amp; share this report</button>
   </div>

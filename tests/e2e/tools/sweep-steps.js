@@ -54,7 +54,7 @@ const STEPS = [
   {"name":"playbook-sheet","js":"closeModal(); openPlaybook(SPECIALTIES[0])"},
   {"name":"report-chart","js":"(()=>{ closeModal(); switchView('reports'); const c = document.getElementById('chartsWrap'); c.scrollIntoView({block:'start'}); scrollBy(0,-80); })()"},
   {"name":"report-coach","js":"(()=>{ closeModal(); switchView('reports'); const c = document.getElementById('coachCard'); c.scrollIntoView({block:'start'}); scrollBy(0,-120); })()"},
-  {"name":"report-score","js":"(()=>{ closeModal(); switchView('reports'); const c = document.getElementById('teamCompareCard'); c.scrollIntoView({block:'start'}); scrollBy(0,-90); })()"},
+  {"name":"report-score","js":"(()=>{ closeModal(); switchView('reports'); const c = document.getElementById('scorecards'); c.scrollIntoView({block:'start'}); scrollBy(0,-90); })()"},
   {"name":"month-close","js":"closeModal(); openMonthReports()"},
   {"name":"pro-report","js":"closeModal(); showProReport()","wait":1200},
   {"name":"analysis","js":"(()=>{ closeModal(); try{ hideProReport(); }catch(e){} switchView('clanalysis'); scrollTo(0,0); })()"},

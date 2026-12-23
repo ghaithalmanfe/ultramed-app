@@ -113,15 +113,15 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
     const grab = () => (document.getElementById('modalInner')||{}).innerText || '';
     const out = { tt: teamTargetNow(), today: (document.getElementById('targetCard')||{}).innerText || '' };
     try{ closeModal(); renderMonthClose('2026-09'); out.month = grab(); closeModal(); }catch(e){ out.month = 'ERR ' + e.message; }
-    try{ switchView('reports'); out.cmp = (document.getElementById('teamCompareCard')||{}).innerText || ''; out.sc = (document.getElementById('scorecards')||{}).innerText || ''; switchView('today'); }catch(e){ out.cmp = 'ERR ' + e.message; }
+    try{ switchView('reports'); out.cmp = (document.querySelector('#scorecards [data-rep="team"]')||{}).innerText || ''; out.sc = (document.getElementById('scorecards')||{}).innerText || ''; switchView('today'); }catch(e){ out.cmp = 'ERR ' + e.message; }
     try{ const cover = buildMasterReportBody('en', 'full'); out.cover = (cover.match(/Achieved sales[^<]*<span class="num">(\d+)%<\/span> of target/) || [])[1] || null; }catch(e){ out.cover = 'ERR ' + e.message; }
     return out;
   });
   check('teamTargetNow = sum achieved ÷ sum target', team.tt.goal===22000 && team.tt.pct===expTeamPct && team.tt.n===2, team.tt);
   check('Today card shows the Team row with that %', /Team/.test(team.today) && new RegExp('\\b' + expTeamPct + '%').test(team.today) && /2 reps/.test(team.today), team.today.split('\n').slice(-3));
   check('month report shows the team card with that %', /Team's % achieved/.test(team.month) && new RegExp(expTeamPct + '%').test(team.month), team.month.split('\n').slice(0,8));
-  check('reports: team comparison has a Team row with that %', /Team/.test(team.cmp) && new RegExp(expTeamPct + '%').test(team.cmp), team.cmp.split('\n').slice(-4));
-  check('reports: scorecards end with the Team target card', /Team · \w+ target/.test(team.sc) && new RegExp(expTeamPct + '%').test(team.sc), team.sc.split('\n').slice(-6));
+  check('reports: the Team card has that %', /Team/.test(team.cmp) && new RegExp(expTeamPct + '%').test(team.cmp), team.cmp.split('\n').slice(-4));
+  check('reports: scorecards end with the Team target card', /Team\s/.test(team.sc) && new RegExp(expTeamPct + '%').test(team.sc), team.sc.split('\n').slice(-6));
   check('PDF cover: achieved sales KPI states the % of target', team.cover === String(expTeamPct), { cover: team.cover, expTeamPct });
   check('import note on the report modal shows the Today % before → after', /The Today screen now/.test(s.modal) && new RegExp(pctBefore.Mariam.pct + '% → ' + pctAfter.Mariam.pct + '%').test(s.modal), s.modal.split('\n').slice(0,4));
   check('Today card: achieved from ERP, target from DSR, no DSR achieved figure anywhere', /Achieved: ERP to Sep 21 · target: DSR/.test(s.target) && !/3,?000\.00/.test(s.target), s.target.split('\n').slice(0,8));
