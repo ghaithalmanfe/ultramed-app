@@ -168,7 +168,7 @@ function erpDashSection(){
         <div class="row-between">
           <div>
             <div class="clinic-name">${esc(x.c.name)}${clinicIsRx(x.c)?' <span style="font-size:11px; color:var(--teal); font-weight:700;">'+(clinicIsDirect(x.c)?'℞ + direct':'℞ prescription')+'</span>':''}</div>
-            <div class="clinic-sub">${esc(x.c.rep||'')} · ${x.lastV ? 'last visit '+x.days+'d ago' : 'never visited'}${x.c.nextFollowUp?' · follow-up '+fmtDate(x.c.nextFollowUp):''}</div>
+            <div class="clinic-sub">${esc(x.c.rep||'')} · ${x.lastV ? (x.days > 0 ? 'last visit '+x.days+'d ago' : 'visited today') : 'never visited'}${x.c.nextFollowUp?' · follow-up '+fmtDate(x.c.nextFollowUp):''}</div>
           </div>
           <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
             <span class="badge ${followStatus(x.c.nextFollowUp)}">${statusLabel(x.c.nextFollowUp).split('·')[0].trim()}</span>
@@ -263,11 +263,9 @@ function renderClinicDash(){
   el.innerHTML = `
   <div class="kpi4">
     <div class="k"><div class="ki">${I('building')}</div><div class="kn">${pool.length}</div><div class="kl">Active clinics</div></div>
-    <div class="k"><div class="ki">${I('chart')}</div><div class="kn">${money(totRev)}</div><div class="kl">Orders logged in visits · all time</div></div>
     <div class="k"><div class="ki">${I('calendar')}</div><div class="kn">${totVisits}</div><div class="kl">Visits logged</div></div>
     <div class="k"><div class="ki">${I('cart')}</div><div class="kn">${totOrders}</div><div class="kl">Orders \u00b7 ${totVisits?Math.round(totVisitOrders/totVisits*100):0}% conv.</div></div>
     <div class="k"><div class="ki">${I('stethoscope')}</div><div class="kn">${totDocs}</div><div class="kl">Doctors on file</div></div>
-    <div class="k"><div class="ki">${I('gift')}</div><div class="kn" style="color:var(--coral-ink);">${money(totDisc)}</div><div class="kl">Discount given</div></div>
   </div>
 
   ${erpDashSection()}

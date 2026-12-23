@@ -136,7 +136,7 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
   check('reconciliation: clinics 74 + online / channels 12 + ignored accounts 5', kd(c.parts.clinics) === 74 && kd(c.parts.channels) === 12 && kd(c.parts.ignored) === 5, c.parts);
   check('reconciliation total: 91.000 KD — the same figure as the Today screen', kd(c.parts.total) === 91 && /Today screen/.test(c.parts.total || ''), c.parts.total);
   check('the Bought tile is the clinics line of the reconciliation (74.000 KD, 2 accounts)', bought === 74 && c.tiles.some(t => /^Bought/.test(t.l) && t.n === '2'), c.tiles);
-  check('the order typed in a visit is not called sales: the top tile says it is logged in visits', !c.top.some(t => /Total sales/.test(t)) && c.top.some(t => /500\.000 KD/.test(t) && /logged in visits/i.test(t)), c.top);
+  check('the order typed in a visit is not a sales figure here: no tile of the page shows its amount (the owner: sales are the ERP files\' alone)', c.top.length > 0 && !c.top.some(t => /KD|sales/i.test(t)), c.top);
   // ---- everyone ----
   c = await clinicsCard('all');
   check('all: clinics 154 + online / channels 12 + ignored 5 = 171', kd(c.parts.clinics) === 154 && kd(c.parts.channels) === 12 && kd(c.parts.ignored) === 5 && kd(c.parts.total) === 171, c.parts);

@@ -2043,6 +2043,7 @@
     'Behind pace': 'متأخر عن التارغت',
     'Achieved': 'تحقق التارغت',
     // v137: what was still English on the Arabic screens
+    'The weekly management deck is a supervisor tool': 'العرض الأسبوعي للإدارة للمشرف فقط',
     'Add a doctor': 'إضافة طبيب',
     'Doctors & notes': 'الأطباء والملاحظات',
     "Sales (ERP-verified)": "المبيعات (من ملف ERP)",
@@ -3384,6 +3385,9 @@
     [/^(\d+) visited$/, function (m) { return m[1] + ' تمت زيارتها'; }],
     [/^(\d+) never visited$/, function (m) { return m[1] + ' لم تُزر أبداً'; }],
     [/^Visited \((\d+)\) — tap for the visit summary$/, function (m) { return 'تمت زيارتها (' + m[1] + ') — اضغط لملخص الزيارة'; }],
+    [/^(?:(.*?) ?· )?visited today( · follow-up .+)?$/, function (m) {
+      return (m[1] == null ? '' : m[1] ? m[1] + ' · ' : '· ') + 'تمت زيارتها اليوم' + (m[2] ? m[2].replace(' · follow-up ', ' · متابعة ') : '');
+    }],
     [/^(?:(.*?) ?· )?last visit (\d+)d ago( · follow-up .+)?$/, function (m) {
       return (m[1] == null ? '' : m[1] ? m[1] + ' · ' : '· ') + 'آخر زيارة قبل ' + m[2] + ' يوم' + (m[3] ? m[3].replace(' · follow-up ', ' · متابعة ') : '');
     }],

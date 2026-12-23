@@ -593,7 +593,9 @@ function renderAllNow(){
 
   const chipsFor = (containerId, current, setter) => {
     const el = document.getElementById(containerId);
-    const opts = currentUser.role==='supervisor' ? ['all', ...REPS] : [currentUser.name];
+    // a rep has only her own work: one chip with her own name chooses nothing (v141)
+    if(currentUser.role!=='supervisor'){ el.innerHTML = ''; return; }
+    const opts = ['all', ...REPS];
     const seen = new Set();
     el.innerHTML = opts.filter(o=>{ if(seen.has(o)) return false; seen.add(o); return true; })
       .map(o=>`<div class="chip small ${current===o?'on':''}" onclick="${setter}('${jsArg(o)}')">${o==='all'?'All':o}</div>`).join('');
