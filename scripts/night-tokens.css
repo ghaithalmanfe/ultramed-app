@@ -1,0 +1,35 @@
+  :root[data-look="night"]{color-scheme:dark;
+    --brand-primary:#BDEB62; --brand-primary-hover:#CDF27F; --brand-primary-pressed:#A9D64F; --brand-primary-soft:rgba(255,255,255,.08); --brand-secondary:#BDEB62; --brand-secondary-soft:rgba(189,235,98,.16); --brand-tertiary:#CFE8A0;
+    --surface-page:#0A1410; --surface-card:#18241E; --surface-elevated:#1D2B24; --surface-sunken:rgba(255,255,255,.08); --surface-inverse:#22342A;
+    --text-primary:#F6F8F2; --text-secondary:#CBD6CE; --text-muted:#AEBBB2; --text-disabled:#7C8B81; --text-on-brand:#14271B; --text-on-brand-accent:#14271B;
+    --border-subtle:rgba(255,255,255,.12); --border-default:rgba(255,255,255,.2); --border-strong:#8FA097; --focus-ring:#BDEB62;
+    --status-success:#8FDC7C; --status-success-soft:rgba(143,220,124,.15); --status-warning:#FFD166; --status-warning-soft:rgba(255,209,102,.15); --status-warning-fill:#E9B23C; --status-danger:#FF9A7A; --status-danger-soft:rgba(255,154,122,.16); --status-info:#9CC4FF; --status-info-soft:rgba(156,196,255,.16); --accent-gold:#FFD166;
+    --chart-1:#BDEB62; --chart-2:#8FA097; --chart-3:#6FB7A0; --chart-grid:rgba(255,255,255,.1); --chart-label:#AEBBB2;
+    --shadow-sm:none; --shadow-md:0 4px 16px rgba(0,0,0,.35); --shadow-lg:0 12px 40px rgba(0,0,0,.5);
+    --p-ink:#F6F8F2; --p-ink2:#E3EAE4; --p-sub:#C3CFC7; --p-muted:#AEBBB2; --p-faint:#8FA097; --p-line:rgba(255,255,255,.12); --p-page:#0A1410; --p-g9:#BDEB62; --p-g8:#BDEB62; --p-g7:#BDEB62; --p-g6:#BDEB62; --p-g5:#BDEB62; --p-mint-soft:rgba(189,235,98,.14); --p-warn:#FFB27A; --p-warn-soft:rgba(255,178,122,.16); --p-down:#FF9A7A; --p-green:#BDEB62;
+    --p-shadow:none;}
+  :root[data-look="night"] body{background:radial-gradient(90% 46% at 78% -6%,#3A515B 0,transparent 72%),radial-gradient(70% 38% at 0 46%,rgba(90,51,34,.4) 0,transparent 75%),radial-gradient(90% 40% at 60% 108%,rgba(63,90,28,.55) 0,transparent 74%),#0A1410; background-attachment:fixed; color:var(--text-primary);}
+  :root[data-look="night"] header.top{background:rgba(12,24,19,.86) !important;}
+  :root[data-look="night"] #lvRail{background:rgba(14,27,21,.96) !important;}
+  :root[data-look="night"] #topUserName, :root[data-look="night"] .coach-item{color:var(--text-primary);}
+  :root[data-look="night"] .plan-check.done{color:#14271B;}
+  :root[data-look="night"] .lv-save{color:#14271B !important;}
+  @media (max-width:719px){ :root[data-look="night"] nav.bottom{background:rgba(24,38,31,.97) !important; border-top-color:rgba(255,255,255,.12);} :root[data-look="night"] nav.bottom button.nav-tab.nav-log .nav-ic{border-color:#0A1410; background:#BDEB62 !important; color:#14271B;} }
+  :root[data-look="night"] .modal{background:#14211B !important; box-shadow:0 -1px 0 rgba(255,255,255,.14), 0 12px 40px rgba(0,0,0,.6);}
+  :root[data-look="night"] .ms-period, :root[data-look="night"] .page-head .btn{color:var(--text-primary);}
+  :root[data-look="night"] #app.wrap::before{opacity:.10;}
+  :root[data-look="night"] .fn-r .v{background:#7FA08F;} :root[data-look="night"] .fn-r .o{background:#6FB7A0;} :root[data-look="night"] .fn-r .i{background:#BDEB62;}
+  :root[data-look="night"] #modalInner .btn.danger, :root[data-look="night"] .btn[style*="--coral"]{color:#2A0F06 !important;}
+  :root[data-look="night"] .btn:not(.secondary):not(.ghost):not(.danger):not([style*="background"]){background:#BDEB62; color:#14271B; border-color:transparent;}
+  :root[data-look="night"] #view-today .ms-k, :root[data-look="night"] #msKpis > *{border-color:rgba(255,255,255,.12) !important;}
+  :root[data-look="day"]{--surface-page:#FBF8F2; --p-page:#FBF8F2; --page:#FBF8F2;}
+  :root[data-look="day"] body{background:radial-gradient(90% 40% at 85% -5%,#E4EFD0 0,transparent 72%),#FBF8F2; background-attachment:fixed;}
+  :root[data-look="day"] #app.wrap::before{opacity:.35;}
+  :root[data-look="night"] #app.wrap::before{display:none;}
+  :root[data-look="night"] .top-search input{background:none !important;}
+  :root[data-look="night"] #app .lv-step.done .step-h .n::after{border-left-color:#14271B; border-bottom-color:#14271B;}
+  @media (min-width:1024px){
+    :root[data-look="night"] nav.bottom{background:rgba(20,33,27,.92) !important; border-inline-end:1px solid rgba(255,255,255,.1);}
+    :root[data-look="night"] nav.bottom .nav-art{opacity:.25;}
+    :root[data-look="night"] nav.bottom button.active{background:rgba(189,235,98,.16) !important; color:#BDEB62 !important;}
+  }
