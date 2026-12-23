@@ -28,7 +28,7 @@ COL=re.compile(r'#[0-9A-Fa-f]{3,8}\b')
 RG=re.compile(r'^rgba\((\d+), ?(\d+), ?(\d+), ?([\d.]+)\)( !important)?$')
 out=[]
 def rule(sel,body,wrap):
-    if 'print' in wrap or re.search(r'proreport|\.pr-|\.deck|print|\.sidebar|\.side|\.lb(close|x)|lightbox|:root|@|\.login|#login|\.ms-hero|\.toast|\.svgi',sel): return
+    if 'print' in wrap or re.search(r'proreport|\.pr-|\.deck|print|\.sidebar|\.side|\.lb(close|x)|lightbox|:root|@|\.login|#login|\.ms-hero|\.toast|\.svgi|\.ms-ring|\.ms-hbar|\.kpi-hero|\.trk\b',sel): return
     d=[]
     decls=[x.split(':',1) for x in re.split(r';(?![^(]*\))',body) if ':' in x]
     m={k.strip():v.strip() for k,v in decls}

@@ -2459,6 +2459,16 @@
     :root[data-look="night"] nav.bottom .nav-art{opacity:.25;}
     :root[data-look="night"] nav.bottom button.active{background:rgba(189,235,98,.16) !important; color:#BDEB62 !important;}
   }
+  :root[data-look="night"] #lvRail button{color:#DCE5DF;}
+  /* what is not reached yet never has the colour of what is: a 30 % ring must look like 30 % */
+  :root[data-look="night"] .ms-ring .trk, :root[data-look="night"] .kpi-ring .trk{stroke:rgba(255,255,255,.13);}
+  :root[data-look="night"] .ms-hbar{background:rgba(255,255,255,.13);}
+  :root[data-look="night"] .ms-hbar i{background:linear-gradient(90deg, #8FCB4A, #BDEB62);}
+  :root[data-look="night"] .kpi-ring .val{stroke:#BDEB62;}
+  :root[data-look="night"] .bar-track, :root[data-look="night"] .ms-lb .bar{background:rgba(255,255,255,.13);}
+  :root[data-look="day"] header.top{background:rgba(251,248,242,.92) !important;}
+  @media (max-width:1023px){ :root[data-look="night"] nav.bottom{background:#18261F !important; backdrop-filter:none;} :root[data-look="night"] header.top{background:#0F1C17 !important; box-shadow:16px 0 0 #0F1C17, -16px 0 0 #0F1C17;} }
+  :root[data-look="night"] .gate, :root[data-look="night"] #gate{background:radial-gradient(90% 46% at 78% -6%,#3A515B 0,transparent 72%),radial-gradient(90% 40% at 60% 108%,rgba(63,90,28,.55) 0,transparent 74%),#0A1410 !important;}
   /* the printed report and the photo viewer stay as they are by day */
   :root[data-look="night"] #proreport{color-scheme:light;--brand-primary:#022917;--brand-primary-hover:#133727;--brand-primary-pressed:#011A0E;--brand-primary-soft:#F0F2F1;--brand-secondary:#A5CF63;--brand-secondary-soft:#EBF4DD;--brand-tertiary:#214E39;--surface-page:#F6F8F7;--surface-card:#FFFFFF;--surface-elevated:#FFFFFF;--surface-sunken:#F0F2F1;--surface-inverse:#022917;--text-primary:#022917;--text-secondary:#415F51;--text-muted:#4E695D;--text-disabled:#8D9F97;--text-on-brand:#FFFFFF;--text-on-brand-accent:#A5CF63;--text-on-inverse:#D5DED9;--text-on-inverse-muted:#8FA39A;--border-subtle:#E4E9E6;--border-default:#CBD3CE;--border-strong:#7B9086;--focus-ring:#022917;--focus-ring-on-dark:#A5CF63;--status-success:#1F7A3A;--status-success-soft:#E9F2EB;--status-warning:#8A5800;--status-warning-soft:#F6F0E6;--status-warning-fill:#A86B00;--status-danger:#C0270B;--status-danger-soft:#F9ECE9;--status-info:#1554CC;--status-info-soft:#EAF1FE;--accent-gold:#B8841A;--chart-1:#022917;--chart-2:#7B9086;--chart-3:#A5CF63;--chart-grid:#E4E9E6;--chart-label:#4E695D;--shadow-sm:0 1px 2px rgba(2,41,23,.06),0 2px 8px rgba(2,41,23,.05);--shadow-md:0 4px 16px rgba(2,41,23,.08);--shadow-lg:0 12px 40px rgba(2,41,23,.16);--ink:var(--text-primary);--ink-2:var(--text-secondary);--paper:var(--surface-sunken);--card:var(--surface-card);--green:var(--brand-primary);--green-dark:var(--brand-primary-hover);--green-deep:var(--brand-primary);--green-dim:var(--brand-secondary-soft);--green-soft:var(--brand-secondary);--teal:var(--brand-primary);--teal-dim:var(--brand-secondary-soft);--on-green:var(--text-on-brand);--gold:var(--accent-gold);--gold-ink:var(--status-warning);--coral:var(--status-danger);--coral-dim:var(--status-danger-soft);--coral-ink:var(--status-danger);--amber:var(--status-warning-fill);--amber-dim:var(--status-warning-soft);--amber-ink:var(--status-warning);--sage:var(--status-success);--sage-dim:var(--status-success-soft);--sage-ink:var(--status-success);--line:var(--border-subtle);--muted:var(--text-muted);--purple:var(--status-info);--purple-dim:var(--status-info-soft);--purple-ink:var(--status-info);--radius:var(--radius-lg);--page:var(--surface-page);--surface:var(--surface-card);--hair:var(--border-subtle);--soft:var(--border-strong);--accent:var(--brand-primary);--accent-soft:var(--brand-secondary-soft);--track:var(--surface-sunken);--p-ink:#0F1A2C;--p-ink2:#1D2939;--p-sub:#485470;--p-muted:#6B7585;--p-faint:#8A94A3;--p-line:#E9EDF1;--p-page:#F7F8FA;--p-g9:#013A31;--p-g8:#00352D;--p-g7:#09684C;--p-g6:#106752;--p-g5:#207860;--p-dark:#05251F;--p-mint:#6AEBA4;--p-mint2:#59E89E;--p-mint-soft:#E8F6F0;--p-up:#13BA6F;--p-down:#E5484D;--p-warn:#E8762B;--p-warn-soft:#FDEFE5;--p-yel:#F5C445;--p-edge:#EEEDA2;--p-green:#0E7A55;--p-shadow:0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.055); color:var(--text-primary);}
   :root[data-look="night"] .fn-r .i{background:#BDEB62}
@@ -2481,10 +2491,7 @@
   :root[data-look="night"] .ms-tile.t-blue{background:rgba(82,137,224,.16);color:#94AFE6}
   :root[data-look="night"] .ms-tile.t-amber{background:rgba(241,157,65,.16);color:#F3BA87}
   :root[data-look="night"] .ms-tile.t-gold{background:rgba(234,182,72,.16);color:#F6D083}
-  :root[data-look="night"] .ms-ring .trk{stroke:#BDEB62}
   :root[data-look="night"] .ms-hring.none{border:14px solid #BDEB62}
-  :root[data-look="night"] .ms-hbar{background:#BDEB62}
-  :root[data-look="night"] .ms-hbar b{background:rgba(255,255,255,0.07)}
   :root[data-look="night"] .ms-kc{background:rgba(255,255,255,0.07)}
   :root[data-look="night"] .ms-keys{color:#F2F6EE}
   :root[data-look="night"] .ms-keys i.t{background:rgba(133,157,173,.16)}
@@ -2593,8 +2600,6 @@
   :root[data-look="night"] .composer .iconbtn.send{background:#BDEB62;color:#14271B;border-color:#BDEB62}
   :root[data-look="night"] .kpi-ring .val{stroke:#BDEB62}
   :root[data-look="night"] .kpi-pc{background:rgba(255,255,255,0.07)}
-  :root[data-look="night"] .kpi-hero .kpi-ring .trk{stroke:#BDEB62}
-  :root[data-look="night"] .kpi-hero .kpi-ring .val{stroke:#BDEB62}
   :root[data-look="night"] .mbm-card{background:rgba(255,255,255,0.07)}
   :root[data-look="night"] .modal.m-secs{background:rgba(255,255,255,0.07)}
   @media (max-width:1023px){:root[data-look="night"] #teamChat .composer::after{background:rgba(255,255,255,0.07)}}

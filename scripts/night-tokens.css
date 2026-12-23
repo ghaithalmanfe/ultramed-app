@@ -33,3 +33,13 @@
     :root[data-look="night"] nav.bottom .nav-art{opacity:.25;}
     :root[data-look="night"] nav.bottom button.active{background:rgba(189,235,98,.16) !important; color:#BDEB62 !important;}
   }
+  :root[data-look="night"] #lvRail button{color:#DCE5DF;}
+  /* what is not reached yet never has the colour of what is: a 30 % ring must look like 30 % */
+  :root[data-look="night"] .ms-ring .trk, :root[data-look="night"] .kpi-ring .trk{stroke:rgba(255,255,255,.13);}
+  :root[data-look="night"] .ms-hbar{background:rgba(255,255,255,.13);}
+  :root[data-look="night"] .ms-hbar i{background:linear-gradient(90deg, #8FCB4A, #BDEB62);}
+  :root[data-look="night"] .kpi-ring .val{stroke:#BDEB62;}
+  :root[data-look="night"] .bar-track, :root[data-look="night"] .ms-lb .bar{background:rgba(255,255,255,.13);}
+  :root[data-look="day"] header.top{background:rgba(251,248,242,.92) !important;}
+  @media (max-width:1023px){ :root[data-look="night"] nav.bottom{background:#18261F !important; backdrop-filter:none;} :root[data-look="night"] header.top{background:#0F1C17 !important; box-shadow:16px 0 0 #0F1C17, -16px 0 0 #0F1C17;} }
+  :root[data-look="night"] .gate, :root[data-look="night"] #gate{background:radial-gradient(90% 46% at 78% -6%,#3A515B 0,transparent 72%),radial-gradient(90% 40% at 60% 108%,rgba(63,90,28,.55) 0,transparent 74%),#0A1410 !important;}
