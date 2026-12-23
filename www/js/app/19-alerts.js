@@ -257,7 +257,7 @@ function renderAlertsSheet(){
 // The line under the title; while the early open's line is up, what the cards are worked out from — the line's own words
 // and the copy's own time (the screen is this phone's copy, not the cloud's: nothing here may read as "up to date").
 function alertsSubHTML(){
-  const b = alertsBasis(), base = '<span>What needs attention now. Each card says why it shows.</span>';
+  const b = alertsBasis(), base = '<span>What needs attention now</span>';
   if(!b.copy) return base;
   return base + `<span class="al-basis"><span>This phone's copy, saved</span> <span data-notr dir="auto">${esc(b.at || '')}</span> <span>${b.copy === 'failed' ? '— could not update from the cloud; it is tried again' : '— updating from the cloud…'}</span></span>`;
 }

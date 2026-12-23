@@ -542,7 +542,7 @@ function seed(){
   const lines = x => [x.title].concat(x.why, x.items);
   const noAr = c.cards.flatMap(lines).filter(l => !/[؀-ۿ]/.test(l));
   check('Arabic (a rep): the sheet and every line of every card in Arabic — the names and figures stay — right to left',
-    c.head === 'التنبيهات' && c.sub === 'ما يحتاج انتباهك الآن. كل بطاقة تذكر سبب ظهورها.' && !noAr.length && c.dir === 'rtl' && c.count === 4 &&
+    c.head === 'التنبيهات' && c.sub === 'ما يحتاج انتباهك الآن' && !noAr.length && c.dir === 'rtl' && c.count === 4 &&
     byId(c, 'target:Mariam:2026-11').title === 'التارغت الشهري في خطر' && c.aria === 'التنبيهات (4)', { noAr, head: c.head, dir: c.dir, aria: c.aria, t: byId(c, 'target:Mariam:2026-11').title });
   check('Arabic: the buttons', ['فتح', 'إخفاء لليوم', 'تأجيل 3 أيام', 'إغلاق'].every(b => c.buttons.includes(b)), c.buttons);
   let f = await fits();

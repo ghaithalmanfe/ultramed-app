@@ -2043,6 +2043,8 @@
     'Behind pace': 'متأخر عن التارغت',
     'Achieved': 'تحقق التارغت',
     // v137: what was still English on the Arabic screens
+    'What fast, mid and slow mean': 'ما معنى سريع ومتوسط وبطيء',
+    'What needs attention now': 'ما يحتاج انتباهك الآن',
     'The weekly management deck is a supervisor tool': 'العرض الأسبوعي للإدارة للمشرف فقط',
     'Add a doctor': 'إضافة طبيب',
     'Doctors & notes': 'الأطباء والملاحظات',
@@ -2470,7 +2472,6 @@
 
     // === ALERTS === the alerts center (19-alerts.js): the bell, the sheet, the supervisor's settings
     'Alerts': 'التنبيهات',
-    'What needs attention now. Each card says why it shows.': 'ما يحتاج انتباهك الآن. كل بطاقة تذكر سبب ظهورها.',
     'Nothing needs attention right now.': 'لا شيء يحتاج انتباهك الآن.',
     'Open': 'فتح',
     'Upload now': 'ارفع الآن',
