@@ -29,7 +29,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     setMany: async e => { e.forEach(([k, v]) => { cloud[k] = v; }); return true; }, del: async k => { delete cloud[k]; return true; },
     list: async p => Object.keys(cloud).filter(k => k.startsWith(p)),
   };
-  for(const [who, role] of [[G, 'supervisor']]){
+  for(const [who, role] of [[G, 'supervisor'], ['Mariam', 'rep']]){
     seed(cloud, {});
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -72,7 +72,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         return out;
       })).forEach(t => { if(!left.has(t)) left.set(t, s.name); });
     }
-    check(`${opened} screens opened in Arabic by the supervisor: no English sentence or label left on any of them`, opened > 50 && left.size === 0, [...left].map(([t, n]) => n + ': ' + t));
+    check(`${opened} screens opened in Arabic by the ${role}: no English sentence or label left on any of them`, opened > 50 && left.size === 0, [...left].map(([t, n]) => n + ': ' + t));
     // the tags inside a clinic's name line, which the translator leaves alone
     const tags = await page.evaluate(() => { closeModal(); visits.push({ id: 'zz1', ts: Date.now(), date: todayStr(), rep: 'Mariam', clinicId: clinics[0].id, orderOnly: true, orderTaken: true, orderTotal: 5, products: [], contacts: [] }); openVisitLog(); return [...document.querySelectorAll('.clinic-name .rep-tag')].map(x => x.textContent); });
     check('the visit log: a phone order\'s tag is in Arabic too', tags.length > 0 && tags.every(t => !/[A-Za-z]{3}/.test(t)), [...new Set(tags)]);

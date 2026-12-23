@@ -1264,8 +1264,8 @@ function svgBars(data, opts){
       const top = d.v === max && d.v > 0, tx = String(d.t||d.v), pw = Math.max(26, tx.length * 5.6 + 12);
       return `<rect x="${x}" y="${100-h}" width="${w}" height="${h}" rx="3" fill="${d.c||'#2B7F68'}"><title>${esc(d.l)}: ${d.t||d.v}</title></rect>
         ${top ? `<rect x="${(x+w/2-pw/2).toFixed(1)}" y="${(100-h-19).toFixed(1)}" width="${pw.toFixed(1)}" height="15" rx="5" fill="#093A30"/><text x="${x+w/2}" y="${(100-h-8.5).toFixed(1)}" font-size="9" text-anchor="middle" fill="#fff" font-weight="700">${tx}</text>`
-          : `<text x="${x+w/2}" y="${100-h-4}" font-size="9" text-anchor="middle" fill="#1F2A3C" font-weight="700">${tx}</text>`}
-        <text x="${x+w/2}" y="${114}" font-size="8.5" text-anchor="middle" fill="#5B6676" font-weight="500">${esc(String(d.l).slice(0,9))}</text>`;
+          : `<text x="${x+w/2}" y="${100-h-4}" font-size="9" text-anchor="middle" fill="currentColor" font-weight="700">${tx}</text>`}
+        <text x="${x+w/2}" y="${114}" font-size="8.5" text-anchor="middle" fill="currentColor" opacity=".72" font-weight="500">${esc(String(d.l).slice(0,9))}</text>`;
     }).join('')}
   </svg>`;
 }
@@ -1283,7 +1283,7 @@ function svgLine(points){
     <path d="${area}" fill="url(#lg)"/>
     <path d="${path}" fill="none" stroke="#1E7360" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     ${coords.map((c,i)=>`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="3" fill="#fff" stroke="#1E7360" stroke-width="2"><title>${esc(points[i].l)}: ${points[i].t||points[i].v}</title></circle>`).join('')}
-    ${points.map((p,i)=>`<text x="${coords[i][0].toFixed(1)}" y="118" font-size="8.5" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}" fill="#5B6676" font-weight="500">${esc(p.l)}</text>`).join('')}
+    ${points.map((p,i)=>`<text x="${coords[i][0].toFixed(1)}" y="118" font-size="8.5" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}" fill="currentColor" opacity=".72" font-weight="500">${esc(p.l)}</text>`).join('')}
   </svg>`;
 }
 function svgDonut(slices){
@@ -1385,7 +1385,8 @@ function renderScorecards(mtd){
   const sb = reportRangeBounds(), base = reportVisitsBase();
   wrap.innerHTML = repsToShow.map(r=>{
     const s = computeRepScore(r);
-    // Sales are the uploaded ERP files only; a range without one waits for it.
+    // Sales are the uploaded ERP files only; a range without one waits for it. A rep's own card leaves out her sales and
+    // her overdue follow-ups: the page's own tiles, just above, already say them (v141).
     const erpSales_ = erpRevenueForRange(sb.from, sb.to, r);
     return `
     <div class="card score-card" data-rep="${esc(r)}">
@@ -1394,9 +1395,9 @@ function renderScorecards(mtd){
         <div class="name">${esc(r)}</div>
       </div>
       <div class="kpi-grid">
-        <div class="kpi" data-fig="sales"><div class="n">${erpSales_!=null?money(erpSales_):'—'}</div><div class="l">${erpSales_!=null?'Sales (uploaded)':'Sales — waiting for the ERP file'}</div></div>
+        ${currentUser.role !== 'supervisor' ? '' : `<div class="kpi" data-fig="sales"><div class="n">${erpSales_!=null?money(erpSales_):'—'}</div><div class="l">${erpSales_!=null?'Sales (uploaded)':'Sales — waiting for the ERP file'}</div></div>`}
         <div class="kpi"><div class="n">${s.conversion}%</div><div class="l">Conversion rate</div></div>
-        <div class="kpi"><div class="n">${s.overdue}</div><div class="l">Overdue follow-ups</div></div>
+        ${currentUser.role !== 'supervisor' ? '' : `<div class="kpi"><div class="n">${s.overdue}</div><div class="l">Overdue follow-ups</div></div>`}
       </div>
       ${orderFunnelHTML(r, base)}
       ${targetBarRow(r, mtd)}
