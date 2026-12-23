@@ -411,7 +411,6 @@ async function quickAddDoctorSave(clinicId){
   }
 }
 function quickLogFrom(clinicId){ switchView('log'); prepLogView(clinicId); }
-function onClinicPick(){}
 function renderProductChips(){
   const q = (document.getElementById('prodSearchLog').value||'').toLowerCase();
   const chips = document.getElementById('productChips');

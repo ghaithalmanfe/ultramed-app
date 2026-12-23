@@ -581,10 +581,6 @@ function renderAllNow(){
   const stamp = document.getElementById('headerStamp');
   stamp.childNodes[0].textContent = msInitials(msName(currentUser.name));
   stamp.classList.toggle('sup', currentUser.role==='supervisor');
-  const adminBtn = document.getElementById('adminPanelBtn');
-  if(adminBtn) adminBtn.style.display = currentUser.role==='supervisor' ? 'block' : 'none';
-  const erpBtn = document.getElementById('erpImportBtn');
-  if(erpBtn) erpBtn.style.display = currentUser.role==='supervisor' ? '' : 'none';
   const mgBtn = document.getElementById('manageClinicsBtn');
   if(mgBtn) mgBtn.style.display = currentUser.role==='supervisor' ? '' : 'none';
   // the shell: who is signed in (top bar), the supervisor's own entries (navigation), the title and active item
@@ -650,7 +646,6 @@ function contactNames(v, clinic){
 // Records flagged orderOnly are phone/remote orders, not field visits.
 // They count toward revenue but must not inflate visit counts.
 function isFieldVisit(v){ return UMCore.isFieldVisit(v); }
-function visibleFieldVisits(){ return visibleVisits().filter(isFieldVisit); }
 
 // ---- MONTHLY TARGETS ----
 // Birthdays coming up + doctors whose follow-up rhythm is overdue — the
@@ -1434,10 +1429,6 @@ function msWeekLine(v, W){
 // Its first line is the amount a working day the target needs (execDashboard's perDay); then the follow-ups due and the
 // customers to act on (execDashboard.act); then the first point of the Report's sales coach (UMCore.coachInsights, m.coach).
 // ---- the sales advisor (the picture's card with its robot): what the app itself works out for the view — no AI ----
-// Two lines: the amount a working day the target needs (execDashboard's perDay) and the follow-ups due; "View
-// Recommendations" opens the whole advice: the follow-ups, the customers to act on (execDashboard.act) and the first
-// point of the Report's sales coach (UMCore.coachInsights, m.coach). The robot is an illustration.
-function msAdvHead(){ return `<div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-lime">${I('bulb')}</span><span>${msT('Sales advisor')}</span></span>${msInfo('act')}</div>`; }
 function msAdvLead(m){
   const D = m && msOf(m.D); if(!D) return '';
   const A = msOf(D.achievement) || {}, Pd = msOf(D.perDay) || {}, wd = msOf(Pd.workdays) || {};
@@ -2148,29 +2139,6 @@ async function removeMissedPlan(date, rep, clinicId){
   renderCalendar();
 }
 
-// ---- DORMANT CLINICS ----
-function renderDormant(){
-  const el = document.getElementById('dormantList');
-  const title = document.getElementById('dormantTitle');
-  if(!el || !title) return;
-  let list = UMCore.dormantClinics(clinics, visits, todayStr(), {days:30});
-  if(currentUser.role!=='supervisor') list = list.filter(c=>c.rep===currentUser.name);
-  const total = list.length;
-  list = list.slice(0,6);
-  if(list.length===0){ title.style.display='none'; el.innerHTML=''; return; }
-  title.style.display='';
-  el.innerHTML = list.map(c=>`
-    <div class="card clickable" onclick="openClinicDetail('${jsArg(c.id)}')" style="margin-bottom:8px;">
-      <div class="row-between">
-        <div>
-          <div class="clinic-name">${esc(c.name)}</div>
-          <div class="clinic-sub">Class ${esc(c.cls)}${currentUser.role==='supervisor'?' · '+esc(c.rep):''} · ${c.lastVisit ? c.daysSince+' days since last visit' : 'Never visited'}</div>
-        </div>
-        <span class="badge overdue">${c.lastVisit ? c.daysSince+'d' : 'new'}</span>
-      </div>
-    </div>`).join('')
-    + (total>6 ? `<div style="color:var(--muted); font-size:12px; text-align:center; padding:4px 0;">+ ${total-6} more priority clinic${total-6===1?'':'s'} going quiet</div>` : '');
-}
 
 function renderToday(){
   document.body.classList.toggle('on-today', activeView === 'today');
@@ -2189,8 +2157,6 @@ function renderToday(){
   renderDocCardsNudge();
   const all = visibleDueClinics();
   const due = v.kind === 'person' ? all.filter(c => c.rep === v.rep) : all;   // a person's screen: her follow-ups
-  const tts = document.getElementById('tileTeamSub');
-  if(tts) tts.textContent = (chatMsgs.length?chatMsgs.length+' messages':'Chat and photos') + (memories.length?' · '+memories.length+' memories':'');
   const hasAlerts = all.length>0;
   document.getElementById('headerDot').classList.toggle('show', hasAlerts);
   document.getElementById('navDotToday').classList.toggle('show', hasAlerts);
@@ -2198,13 +2164,8 @@ function renderToday(){
 
   // one card that cannot be drawn leaves only itself empty (v129, the security audit's C6: one odd record stopped the screen)
   const card = (name, f) => { try{ f(); }catch(e){ console.error('main screen card ' + name, e); } };
-  card('welcome', renderWelcome);
-  card('focus', renderFocusCard);
   card('occasions', renderOccasionsCard);
   card('missed', renderMissedPlans);
-  card('dormant', renderDormant);
-  card('streak', renderStreak);
-  card('badges', renderBadges);
   card('plan', renderPlanList);
   card('due', () => renderDueList(due));
   card('tasks', renderTasks);

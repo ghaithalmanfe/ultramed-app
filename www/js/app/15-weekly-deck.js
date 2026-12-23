@@ -16,7 +16,6 @@ const WD_BRANDS = { philips: 'Philips Sonicare', waterpik: 'Waterpik', intensiv:
   eversmile: 'EverSmile', shenzhen: 'Shenzhen', univet: 'Univet', silonn: 'Silonn' };
 function wdBrand(b){ return WD_BRANDS[b] || String(b || '—').replace(/\b[a-z]/g, m => m.toUpperCase()); }
 function wdKD(n, dec){ const v = Number(n) || 0; return 'KD ' + v.toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 }); }
-function wdPct(x){ return x == null ? '—' : Math.round(x * 100) + '%'; }
 function wdDay(d){ return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
 function wdRange(a, b){
   const A = new Date(a + 'T00:00:00'), B = new Date(b + 'T00:00:00');
@@ -202,7 +201,6 @@ async function wdAssets(){
   return _wdManifest;
 }
 function wdProductSrc(name){ const M = _wdManifest || {}, n = String(name || '').trim(); return (M.products || {})[n] || (M.store || {})[n] || wdCatalogImg(n); }
-async function wdScene(key, shape){ const ph = ((_wdManifest || {}).photos || {})[key]; return ph && ph[shape] ? wdPhoto(ph[shape], 8000, shape === 'l' ? 1600 : 1300) : null; }
 function wdCatalogImg(name){ try{ const p = typeof findCatalogProduct === 'function' ? findCatalogProduct(name) : null; return p && p.img ? p.img : null; }catch(e){ return null; } }
 // Display names for products: the ERP's long strings shortened to what a
 // manager recognises (raw names stay in the appendix). Lines that share one

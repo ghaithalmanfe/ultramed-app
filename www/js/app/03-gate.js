@@ -17,7 +17,6 @@ async function selectUser(name, role){
   document.getElementById('gate').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   document.getElementById('bottomNav').style.display = 'flex';
-  welcomeDismissed = false;
   // a new sign-in: what waited on this phone because the cloud refused it goes again (v123 review, 04-sync.js)
   if(typeof unparkSaves === 'function') unparkSaves();
   await loadAll();
