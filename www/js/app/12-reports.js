@@ -252,15 +252,16 @@ function orderLinkHTML(l){
   const c = l.status === 'invoiced' ? 'ok' : l.status === 'none' ? 'no' : 'wait';
   return `<div class="ord-link ${c}">${I(c === 'ok' ? 'check' : c === 'no' ? 'alert' : 'clock')}<span>${esc(orderLinkText(l))}</span></div>`;
 }
-function renderOrderFunnel(){
-  const el = document.getElementById('repFunnel'); if(!el) return;
-  const b = reportRangeBounds(), links = orderLinks(), data = orderData(), base = reportVisitsBase(), sup = currentUser.role === 'supervisor';
-  const people = reportRepFilter !== 'all' ? [reportRepFilter] : sup ? REPS : [currentUser.name];
-  const rows = people.map(r => ({ r, f: UMCore.orderFunnel(data, { from: b.from, to: b.to, rep: r, links }), n: UMCore.fieldVisitsOf(base, r).length })); // n: the visits every other card counts for her, a joint one included
-  const seg = (n, of, c, w) => `<div class="fn-r"><span>${w}</span><i><u class="${c}" style="width:${of ? Math.max(n ? 3 : 0, Math.round(n / of * 100)) : 0}%"></u></i><b>${n}</b></div>`;
-  el.innerHTML = rows.map(({ r, f, n }) => `<div class="fn-card" data-rep="${esc(r)}">${people.length > 1 ? `<div class="fn-h"><b data-notr>${esc(r)}</b></div>` : ''}
-    ${seg(n, n, 'v', 'Visits')}${seg(f.orders, n, 'o', 'Orders')}${seg(f.invoiced, n, 'i', 'Invoiced')}
-    ${f.waiting || f.none ? `<button class="fn-x" onclick="openOrdersOpen('${jsArg(r)}')">${f.waiting ? `<span class="ord-link wait">${I('clock')}<span>${f.waiting} waiting</span></span>` : ''}${f.none ? `<span class="ord-link no">${I('alert')}<span>${f.none} not invoiced</span></span>` : ''}</button>` : ''}</div>`).join('');
+// One person's (or the team's, rep null) way from visit to invoice, for her card under Performance evaluation.
+function orderFunnelHTML(rep, base){
+  const b = reportRangeBounds(), links = orderLinks(), data = orderData();
+  const n = UMCore.fieldVisitsOf(base, rep).length; // the visits every other card counts for her, a joint one included
+  const fs = (rep ? [rep] : REPS).map(r => UMCore.orderFunnel(data, { from: b.from, to: b.to, rep: r, links }));
+  const f = k => fs.reduce((a, x) => a + x[k], 0);
+  const seg = (v, c, w) => `<div class="fn-r"><span>${w}</span><i><u class="${c}" style="width:${n ? Math.min(100, Math.max(v ? 3 : 0, Math.round(v / n * 100))) : 0}%"></u></i><b>${v}</b></div>`;
+  const open = `${f('waiting') ? `<span class="ord-link wait">${I('clock')}<span>${f('waiting')} waiting</span></span>` : ''}${f('none') ? `<span class="ord-link no">${I('alert')}<span>${f('none')} not invoiced</span></span>` : ''}`;
+  return `<div class="fn-card" data-rep="${esc(rep || 'team')}">${seg(n, 'v', 'Visits')}${seg(f('orders'), 'o', 'Orders')}${seg(f('invoiced'), 'i', 'Invoiced')}
+    ${!open ? '' : rep ? `<button class="fn-x" onclick="openOrdersOpen('${jsArg(rep)}')">${open}</button>` : `<div class="fn-x">${open}</div>`}</div>`;
 }
 // The orders of one person with no invoice yet, the oldest first.
 function openOrdersOpen(rep){
@@ -302,43 +303,6 @@ function renderReports(){
   if(reportRepFilter !== 'all') overdueClinics = overdueClinics.filter(c=>c.rep===reportRepFilter);
   document.getElementById('repOverdue').textContent = overdueClinics.length;
 
-  const compareTitle = document.getElementById('teamCompareTitle');
-  const compareCard = document.getElementById('teamCompareCard');
-  if(currentUser.role==='supervisor'){
-    compareTitle.style.display='flex'; compareCard.style.display='block';
-    const base = reportVisitsBase();
-    const cmpBounds = reportRangeBounds();
-    const rows = REPS.map(r=>{
-      const rvr = base.filter(v=>v.rep===r);
-      // visits: everyone who was there, as in the scorecards
-      return {rep:r, visits:UMCore.fieldVisitsOf(base, r).length, revenue:rvr.reduce((s,v)=>s+(v.orderTotal||0),0),
-        erp: erpRevenueForRange(cmpBounds.from, cmpBounds.to, r), tgt: cmpBounds.to && cmpBounds.to < todayStr().slice(0,7)+'-01' ? null : targetPct(r, mtd)}; // the running month's target never beside an earlier month's sales
-    });
-    const teamVisits = UMCore.fieldVisitsOf(base).length; // a joint visit is one visit for the team
-    const anyErp = rows.some(r=>r.erp != null);
-    const anyTgt = rows.some(r=>r.tgt != null);
-    const rowCls = 'compare-row ' + (anyErp && anyTgt ? 'c5' : (anyErp || anyTgt) ? 'c4' : '');
-    const tgtCell = r => anyTgt ? `<div style="font-weight:800; color:${r.tgt ? paceInk(r.tgt.pace) : 'var(--muted)'};"${r.tgt && r.tgt.pace ? ` data-pace="${r.tgt.pace.state}"` : ''}>${r.tgt?r.tgt.pct+'%':'—'}</div>` : '';
-    const tt0 = rows.length > 1 ? teamTargetTotal(rows.map(r => r.tgt ? { goal: r.tgt.target, ach: r.tgt.amount, asOf: r.tgt.asOf } : null)) : null;
-    const pc = (name, v, logged, erp, tgt, team) => `<div class="cmp-card${team ? ' team' : ''}"><div class="cmp-n">${name}</div><div class="cmp-g">
-      <span><span>Visits</span><b>${v}</b></span><span><span>Logged</span><b>${logged}</b></span>${anyErp ? `<span><span>ERP</span><b>${erp}</b></span>` : ''}${anyTgt ? `<span><span>Target</span><b>${tgt}</b></span>` : ''}</div></div>`;
-    const phone = `<div class="cmp-cards">${rows.map(r => pc(esc(r.rep), r.visits, money(r.revenue), r.erp != null ? money(r.erp) : '—', r.tgt ? r.tgt.pct + '%' : '—')).join('')}${rows.length > 1
-      ? pc('<span>Team</span>', teamVisits, money(rows.reduce((s2, r) => s2 + r.revenue, 0)), rows.some(r => r.erp != null) ? money(rows.reduce((s2, r) => s2 + (r.erp || 0), 0)) : '—', tt0 && tt0.pct != null ? tt0.pct + '%' : '—', true) : ''}</div>`;
-    compareCard.innerHTML = phone + `<div class="cmp-table">
-      <div class="${rowCls}" style="margin-bottom:8px;">
-        <div class="h">Rep</div><div class="h">Visits</div><div class="h">Logged</div>${anyErp?'<div class="h">ERP</div>':''}${anyTgt?'<div class="h">Target</div>':''}
-      </div>
-      ${rows.map(r=>`<div class="${rowCls}" style="padding:6px 0; border-top:1px solid var(--line);"><div>${esc(r.rep)}</div><div>${r.visits}</div><div>${money(r.revenue)}</div>${anyErp?`<div>${r.erp!=null?money(r.erp):'—'}</div>`:''}${tgtCell(r)}</div>`).join('')}
-      ${rows.length>1?(()=>{ // team line: sums, and the team target % on the same official basis
-        const tt = teamTargetTotal(rows.map(r => r.tgt ? { goal: r.tgt.target, ach: r.tgt.amount, asOf: r.tgt.asOf } : null)), ttP = tt.pct != null ? paceFor(tt.ach, tt.goal, tt.asOf) : null;
-        const erpAny = rows.some(r=>r.erp!=null);
-        return `<div class="${rowCls}" style="padding:6px 0; border-top:2px solid var(--ink); font-weight:800;"><div>Team</div><div>${teamVisits}</div><div>${money(rows.reduce((s,r)=>s+r.revenue,0))}</div>${anyErp?`<div>${erpAny?money(rows.reduce((s,r)=>s+(r.erp||0),0)):'—'}</div>`:''}${anyTgt?`<div style="color:${paceInk(ttP)};"${ttP ? ` data-pace="${ttP.state}"` : ''}>${tt.pct!=null?tt.pct+'%':'—'}</div>`:''}</div>`;
-      })():''}
-    </div>`;
-  } else {
-    compareTitle.style.display='none'; compareCard.style.display='none';
-  }
-
   const counts = {};
   rv.forEach(v=>(v.products||[]).forEach(pid=>{ counts[pid]=(counts[pid]||0)+1; }));
   const top = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6);
@@ -347,7 +311,7 @@ function renderReports(){
     el.innerHTML = `<div style="color:var(--muted); font-size:13.5px;">No products logged in this range.</div>`;
   } else {
     el.innerHTML = top.map(([pid,count])=>{
-      return `<div class="report-line"><span>${esc(productName(pid))}</span><span class="v">${count}</span></div>`;
+      return `<div class="bar-row"><div class="bar-label"><span>${esc(productName(pid))}</span><span class="v">${count}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(count / top[0][1] * 100)}%;"></div></div></div>`;
     }).join('');
   }
   const reasons = {};
@@ -364,7 +328,6 @@ function renderReports(){
       <div class="bar-track"><div class="bar-fill coral" style="width:${Math.round(c/max*100)}%;"></div></div>
     </div>`).join('');
   }
-  renderOrderFunnel();
   renderCharts();
   renderScorecards(mtd);
 }
@@ -1465,14 +1428,6 @@ function renderCharts(){
       pts.push({l:new Date(bTo+'T00:00:00').toLocaleDateString(uiLocale(),{month:'short',day:'numeric'}), v:vs.reduce((a,v)=>a+(v.orderTotal||0),0), t:''});
     }
   }
-  // 2) revenue by rep — a rep sees her own bar only; the supervisor's chart honours the rep chip like every other card
-  const repList = currentUser.role==='supervisor' ? REPS : [currentUser.name];
-  const rb_ = reportRangeBounds(), repBars = repList.map((r,i)=>{
-    const erp = erpRevenueForRange(rb_.from, rb_.to, r); // sales: the ERP invoices, the figure of every other card
-    return {l:r.replace('Dr. ',''), v:erp || 0, t:erp == null ? '—' : amt2(erp), c:CHART_COLORS[i]};
-  });
-  // 3) order vs no order donut
-  const won = rv.filter(v=>v.orderTaken).length, lost = rv.length-won;
   // 4) top brands by revenue
   const brandRev={};
   rv.forEach(v=>(v.orders||[]).forEach(o=>o.items.forEach(it=>{
@@ -1481,11 +1436,6 @@ function renderCharts(){
   })));
   const brandBars=Object.entries(brandRev).sort((a,b)=>b[1]-a[1]).slice(0,5)
     .map(([b,v],i)=>({l:b,v,t:amt2(v, 0),c:CHART_COLORS[i]}));
-  // 5) no-order reasons
-  const reasons={};
-  rv.filter(v=>!v.orderTaken&&v.noOrderReason).forEach(v=>{reasons[v.noOrderReason]=(reasons[v.noOrderReason]||0)+1;});
-  const reasonBars=Object.entries(reasons).sort((a,b)=>b[1]-a[1]).slice(0,5)
-    .map(([r,c],i)=>({l:r,v:c,c:CHART_COLORS[i]}));
   // 6) clinic class coverage
   const covered=new Set(rv.map(v=>v.clinicId));
   const classBars=['A','B','C','D','F'].map((cl,i)=>{
@@ -1497,11 +1447,7 @@ function renderCharts(){
 
   wrap.innerHTML = `
     <div class="chartcard">${secHead('trend', 'Orders logged in the app — trend')}<div class="csub">${periodLabel()} · KD</div>${svgLine(pts)}</div>
-    <div class="chartcard">${secHead('users', 'Sales by rep')}<div class="csub">${periodLabel()} · KD</div>${svgBars(repBars)}</div>
-    <div class="chartcard"><h4>Visit outcome</h4><div class="csub">Orders won vs. no order</div>
-      ${svgDonut([{l:'Order taken',v:won,c:'#022917'},{l:'No order',v:lost,c:'#E5E5EA'}])}</div>
     <div class="chartcard">${secHead('package', 'Orders logged in the app by brand')}<div class="csub">Top 5 · KD</div>${svgBars(brandBars)}</div>
-    <div class="chartcard"><h4>Why orders weren't placed</h4><div class="csub">Most common reasons</div>${svgBars(reasonBars)}</div>
     <div class="chartcard"><h4>Coverage by clinic class</h4><div class="csub">% of clinics visited</div>${svgBars(classBars)}</div>
   `;
 }
@@ -1534,23 +1480,23 @@ function renderScorecards(mtd){
   const wrap = document.getElementById('scorecards');
   mtd = mtd || erpMtdMap(); // every person's target row and the team's: one pass of the month's lines
   const repsToShow = currentUser.role==='supervisor' ? REPS : [currentUser.name];
-  const sb = reportRangeBounds();
+  const sb = reportRangeBounds(), base = reportVisitsBase();
   wrap.innerHTML = repsToShow.map(r=>{
     const s = computeRepScore(r);
     // Sales are the uploaded ERP files only; a range without one waits for it.
     const erpSales_ = erpRevenueForRange(sb.from, sb.to, r);
     return `
-    <div class="card score-card">
+    <div class="card score-card" data-rep="${esc(r)}">
       <div class="score-head">
         <div class="stamp">${esc(initials(r))}</div>
         <div class="name">${esc(r)}</div>
       </div>
       <div class="kpi-grid">
-        <div class="kpi"><div class="n">${s.visits}</div><div class="l">Visits</div></div>
-        <div class="kpi"><div class="n">${erpSales_!=null?money(erpSales_):'—'}</div><div class="l">${erpSales_!=null?'Sales (uploaded)':'Sales — waiting for the ERP file'}</div></div>
+        <div class="kpi" data-fig="sales"><div class="n">${erpSales_!=null?money(erpSales_):'—'}</div><div class="l">${erpSales_!=null?'Sales (uploaded)':'Sales — waiting for the ERP file'}</div></div>
         <div class="kpi"><div class="n">${s.conversion}%</div><div class="l">Conversion rate</div></div>
         <div class="kpi"><div class="n">${s.overdue}</div><div class="l">Overdue follow-ups</div></div>
       </div>
+      ${orderFunnelHTML(r, base)}
       ${targetBarRow(r, mtd)}
       <div class="bar-row">
         <div class="bar-label"><span>Clinic coverage</span><span>${s.covered}/${s.assignedCount} (${s.coveragePct}%)</span></div>
@@ -1568,10 +1514,11 @@ function renderScorecards(mtd){
     </div>`;
   }).join('') + (()=>{ // team target card under the scorecards, supervisor view
     if(currentUser.role!=='supervisor') return '';
-    const tt = teamTargetNow(mtd);
-    if(tt.pct == null || tt.n < 2) return '';
-    const monthName = new Date(todayStr()+'T00:00:00').toLocaleDateString(uiLocale(),{month:'short'});
-    return `<div class="card score-card"><div class="score-head"><div class="stamp">${I('target')}</div><div class="name">Team · ${monthName} target</div></div>${teamTargetRow(tt, { label: 'Team' })}</div>`;
+    if(REPS.length < 2) return '';
+    const tt = teamTargetNow(mtd), sold = erpRevenueForRange(sb.from, sb.to, 'all'); // the period of the page; a joint visit is one visit for the team
+    return `<div class="card score-card" data-rep="team"><div class="score-head"><div class="stamp">${I('users')}</div><div class="name">Team</div></div>
+      <div class="kpi-grid"><div class="kpi" data-fig="sales"><div class="n">${sold != null ? money(sold) : '—'}</div><div class="l">${sold != null ? 'Sales (uploaded)' : 'Sales — waiting for the ERP file'}</div></div></div>
+      ${orderFunnelHTML(null, base)}${tt.pct != null && tt.n > 1 ? teamTargetRow(tt, { label: 'Team' }) : ''}</div>`;
   })();
 }
 function renderFocusCard(){

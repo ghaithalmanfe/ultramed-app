@@ -358,10 +358,10 @@ const SEP_OFFSET = new Date('2026-09-21T10:00:00').getTime() - Date.now();
     return { kpi: Math.round(kpi* 1000) / 1000, sum: Math.round(sum* 1000) / 1000, hasSvg: !!svg };
   });
   check('RE-2: the sales-trend buckets partition the window (sum = KPI sales)', re2.hasSvg && Math.abs(re2.kpi - re2.sum) < 0.01 && re2.kpi > 0, re2);
-  // RE-3: a rep sees only her own bar
+  // RE-3: a rep sees only her own figures (the whole page)
   await A.boot(reps[0], 'rep');
-  const re3 = await A.page.evaluate((other) => { switchView('reports'); reportRange = 9999; renderReports(); const card = [...document.querySelectorAll('#chartsWrap .chartcard')].find(c=>/Sales by rep/.test(c.innerText)); return { txt: card.innerText, hasOther: card.innerText.includes(other.replace('Dr. ','')) }; }, reps[1]);
-  check('RE-3: rep\'s "Sales by rep" chart shows no other rep', !re3.hasOther, re3.txt.slice(0,120));
+  const re3 = await A.page.evaluate((other) => { switchView('reports'); reportRange = 9999; renderReports(); const card = document.getElementById('view-reports'); return { txt: card.innerText, hasOther: card.innerText.includes(other.replace('Dr. ','')) }; }, reps[1]);
+  check('RE-3: a rep\'s report shows no other rep', !re3.hasOther, re3.txt.slice(0,120));
   // RE-4: copy-as-text counts field visits
   await A.boot('Dr. Ghaith', 'supervisor');
   const re4 = await A.page.evaluate(() => { switchView('reports'); reportRepFilter='all'; reportRange = 9999; reportCustom = null; renderReports(); const rv = reportVisitsBase(); const field = rv.filter(v=>UMCore.isFieldVisit(v)).length; let txt=''; const orig = navigator.clipboard; try{ txt = (function(){ let rv2 = reportVisitsBase(); if(reportRepFilter!=='all') rv2 = rv2.filter(v=>v.rep===reportRepFilter); return rv2; })().length; }catch(e){} return { total: rv.length, field }; });

@@ -356,7 +356,7 @@ function seed(opts){
       const cards = [...document.querySelectorAll('#scorecards .score-card')], team = cards[cards.length - 1];
       const out = { home, team: t(team), line: t(team && team.querySelector('[data-pace]')),
         bars: [...document.querySelectorAll('#scorecards .bar-row')].filter(b => /target achieved|المستهدف/.test(b.innerText)).map(b => ({ pace: b.dataset.pace || null, coral: !!b.querySelector('.bar-fill.coral') })),
-        cmp: [...document.querySelectorAll('#teamCompareCard .cmp-table [data-pace]')].map(e => e.dataset.pace) };
+        cmp: [...document.querySelectorAll('#scorecards .score-card [data-pace]')].map(e => e.dataset.pace) };
       switchView('today'); return out; });
     const NOV26 = new Date(2026, 10, 26, 13, 30, 0).getTime();   // a Thursday: the files to Nov 26 = 20 of November's 22 working days
     // P1 — late in the month: the team 7,640 of 12,000 KD (64 % of the target) = 70 % of an even pace (10,909.090 KD by Nov 26);
