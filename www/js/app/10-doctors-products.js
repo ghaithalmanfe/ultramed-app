@@ -74,7 +74,7 @@ function prodThumb(p, cls){
   const fb = `<div class="${c} pthumb-fb" style="background:${col};">${letter}</div>`;
   // the image URL is team-typed data (a rep's "+ Add product" has no supervisor check, so any phone can store it):
   // keep it inside src="…" (esc) and only an http(s) one (safeUrl), else the brand tile — never markup (security review)
-  const src = safeUrl(p.img);
+  const src = UMCore.productImg(p.img);
   if(!src) return fb;
   return `<img class="${c}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fbc="${col}" data-fbl="${letter}" onerror="imgFallback(this)">`;
 }
@@ -1852,7 +1852,7 @@ function openProductDetail(pid){
     }
   })));
   showModal(`
-    ${safeUrl(p.img)?`<img class="pbig" src="${esc(safeUrl(p.img))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:''}
+    ${UMCore.productImg(p.img)?`<img class="pbig" src="${esc(UMCore.productImg(p.img))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:''}
     <div class="row-between" style="margin:0 0 4px;" data-sections>
       <h3 style="margin:0;">${esc(p.name)}</h3>
       ${currentUser.role==='supervisor'?`<button class="chip small" style="flex-shrink:0;" onclick="openEditProduct('${jsArg(productKey(p))}')">${I('pencil')} Edit</button>`:''}

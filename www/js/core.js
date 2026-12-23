@@ -38,6 +38,9 @@
   function jsArg(s){ return String(s).replace(/[\\'"<>&\r\n\u2028\u2029`]/g, function(c){ return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
   // Only http(s) links are ever rendered as href — blocks javascript:/data: URI injection via saved fields.
   function safeUrl(u){ u=(u||'').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
+  // A product's picture: a plain http(s) link, or one of the app's own pictures (img/deck/p/…: the Intensiv and Univet
+  // photos that ship with it, v139) — nothing else a phone may have stored reaches src="…".
+  function productImg(u){ u=String(u||'').trim(); return safeUrl(u) || (/^img\/deck\/p\/[\w-]+\.(?:jpe?g|png|webp)$/i.test(u) ? u : ''); }
   // A stored photo preview is only ever the app's own canvas thumbnail (canvas.toDataURL: a base64 JPEG, PNG or WebP
   // data: URL); anything else is no picture (v129, the audit's C2: a preview went into src="…" as written).
   function safeImg(u){ u = u == null ? '' : String(u).trim(); return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/i.test(u) ? u : ''; }
@@ -8772,7 +8775,7 @@
   }
 
   return {
-    uid, localDateStr, todayStr, fmtDate, daysBetween, esc, jsArg, safeUrl, safeImg, clsKey, numAttr, initials,
+    uid, localDateStr, todayStr, fmtDate, daysBetween, esc, jsArg, safeUrl, productImg, safeImg, clsKey, numAttr, initials,
     money, groupThousands, slugify, getWeekDates, getMonthDates, isWorkday, workingDaysBetween, followStatus, safeParse,
     csvEscape, orderGross, orderNet, orderTotals,
     computeScoreForVisits, computeRepScore, calcStreak, calendarDayItems, isFieldVisit, fieldVisitsOf, repWasThere, visitWith, isEventVisit, visitLabel, eventCheck, eventVisits, EVENT_MAX_DAYS: EVENT_MAX_DAYS, EVENT_BACK_DAYS: EVENT_BACK_DAYS,
