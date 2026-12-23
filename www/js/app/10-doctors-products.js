@@ -46,15 +46,17 @@ function renderProducts(){
     chipsEl.innerHTML = `<button class="chip small ${!qb ? 'on' : ''}" onclick="productBrandPick('')">All (${products.length})</button>` + Object.keys(all).sort((a, b) => all[b] - all[a] || a.localeCompare(b))
       .map(b => `<button class="chip small pr-chip ${qb && qb === b.toLowerCase() ? 'on' : ''}" data-brand="${esc(b)}" onclick="productBrandPick(this.dataset.brand)"><i class="swatch" style="background:${brandColor(b)}"></i><span dir="auto">${esc(b)}</span> <span data-notr>(${all[b]})</span></button>`).join('');
   }
+  // a brand is a tile of its own products' pictures (v139); opened, it takes the whole row and shows each product's
   wrap.innerHTML = gapNote + brands.map(b=>{
     const open = openBrands.has(b);
-    return `<div class="brand-group card" style="padding:6px 12px;">
+    return `<div class="brand-group card${open ? ' open' : ''}" style="padding:6px 12px;">
       <div class="brand-head" data-brand="${esc(b)}" onclick="toggleBrand(this.dataset.brand)">
-        <span style="display:flex; align-items:center; gap:9px;"><span class="swatch" style="width:12px;height:12px;border-radius:4px;background:${brandColor(b)}"></span>${esc(b)} <span class="count">(${byBrand[b].length})</span></span>
-        <span style="color:var(--muted);">${open?'−':'+'}</span>
+        ${open ? '' : `<span class="br-pics" aria-hidden="true">${(byBrand[b].some(p => p.img) ? byBrand[b].filter(p => p.img).slice(0, 3) : byBrand[b].slice(0, 1)).map(p => prodThumb(p, 'br-pic')).join('')}</span>`}
+        <span class="br-nm" style="display:flex; align-items:center; gap:9px;"><span class="swatch" style="width:12px;height:12px;border-radius:4px;background:${brandColor(b)}"></span>${esc(b)} <span class="count">(${byBrand[b].length})</span></span>
+        <span class="br-pm" style="color:var(--muted);">${open?'−':'+'}</span>
       </div>
       <div class="brand-body ${open?'open':''}" id="brand-${slugify(b)}">
-        ${byBrand[b].map(p=>`<div class="product-item" style="cursor:pointer;" onclick="openProductDetail('${jsArg(productKey(p))}')">${prodThumb(p)}<div class="pinfo"><div class="pname2">${esc(p.name)}${p.stock===false?' <span style="font-size:10px; background:var(--coral-dim); color:var(--coral-ink); padding:1px 6px; border-radius:6px; font-weight:700;">OUT</span>':''}</div><div style="font-size:11.5px; color:var(--muted); margin-top:2px;">${esc(p.cat||'Tap for specs')}${p.id ? ` <span data-notr>· ${esc(p.id)}</span>` : ''}</div></div><span class="product-price">${p.price!=null?money(p.price):''}</span></div>`).join('')}
+        ${byBrand[b].map(p=>`<div class="product-item" style="cursor:pointer;" onclick="openProductDetail('${jsArg(productKey(p))}')">${prodThumb(p)}<div class="pinfo"><div class="pname2">${esc(p.name)}${p.stock===false?' <span style="font-size:10px; background:var(--coral-dim); color:var(--coral-ink); padding:1px 6px; border-radius:6px; font-weight:700;">OUT</span>':''}</div><div class="pcat" style="font-size:11.5px; color:var(--muted); margin-top:2px;">${esc(p.cat||'Tap for specs')}${p.id ? ` <span data-notr>· ${esc(p.id)}</span>` : ''}</div></div><span class="product-price">${p.price!=null?money(p.price):''}</span></div>`).join('')}
       </div>
     </div>`;
   }).join('');
@@ -72,7 +74,7 @@ function prodThumb(p, cls){
   const fb = `<div class="${c} pthumb-fb" style="background:${col};">${letter}</div>`;
   // the image URL is team-typed data (a rep's "+ Add product" has no supervisor check, so any phone can store it):
   // keep it inside src="…" (esc) and only an http(s) one (safeUrl), else the brand tile — never markup (security review)
-  const src = safeUrl(p.img);
+  const src = UMCore.productImg(p.img);
   if(!src) return fb;
   return `<img class="${c}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fbc="${col}" data-fbl="${letter}" onerror="imgFallback(this)">`;
 }
@@ -1850,7 +1852,7 @@ function openProductDetail(pid){
     }
   })));
   showModal(`
-    ${safeUrl(p.img)?`<img class="pbig" src="${esc(safeUrl(p.img))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:''}
+    ${UMCore.productImg(p.img)?`<img class="pbig" src="${esc(UMCore.productImg(p.img))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:''}
     <div class="row-between" style="margin:0 0 4px;" data-sections>
       <h3 style="margin:0;">${esc(p.name)}</h3>
       ${currentUser.role==='supervisor'?`<button class="chip small" style="flex-shrink:0;" onclick="openEditProduct('${jsArg(productKey(p))}')">${I('pencil')} Edit</button>`:''}

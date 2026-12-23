@@ -1309,8 +1309,8 @@ function svgDonut(slices){
   });
   return `<div class="donut-wrap">
     <svg viewBox="0 0 120 120" style="width:120px; height:120px; flex-shrink:0;">${paths}
-      <text x="60" y="58" font-size="19" text-anchor="middle" font-weight="700" fill="#1C1C1E">${total}</text>
-      <text x="60" y="72" font-size="9" text-anchor="middle" fill="#8E8E93">${esc((slices.centerLabel||'visits'))}</text>
+      <text x="60" y="58" font-size="19" text-anchor="middle" font-weight="700" fill="currentColor">${total}</text>
+      <text x="60" y="72" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">${esc((slices.centerLabel||'visits'))}</text>
     </svg>
     <div class="donut-legend">${slices.map(sl=>`<div><span class="swatch" style="background:${sl.c}"></span>${esc(sl.l)} — <strong>${sl.v}</strong></div>`).join('')}</div>
   </div>`;

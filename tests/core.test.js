@@ -564,6 +564,13 @@ describe('pctDelta', () => {
   });
 });
 
+describe('productImg', () => {
+  test('a link or one of the app\'s own pictures, nothing else', () => {
+    assert.equal(core.productImg('https://x.test/a.jpg'), 'https://x.test/a.jpg');
+    assert.equal(core.productImg('img/deck/p/intensiv-ortho-strips.jpg'), 'img/deck/p/intensiv-ortho-strips.jpg');
+    ['javascript:alert(1)', 'img/deck/p/../../x.jpg', 'img/deck/p/a.svg', 'img/deck/p/a.jpg" onerror="x', 'data:text/html,x', '', null].forEach(u => assert.equal(core.productImg(u), '', String(u)));
+  });
+});
 describe('dormantClinics', () => {
   const CLINICS = [
     { id: 'c1', name: 'Alpha', rep: 'Mariam', cls: 'A' },

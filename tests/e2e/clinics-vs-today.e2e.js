@@ -100,6 +100,7 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
     const txt = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
     const card = [...document.querySelectorAll('#clinicDash .chartcard')].find(c => /Customer sales|مبيعات العملاء/.test(c.innerText));
     const tiles = card ? [...card.querySelectorAll('.kpi4 .k')].map(k => ({ n: txt(k.querySelector('.kn')), l: txt(k.querySelector('.kl')) })) : [];
+    document.querySelectorAll('details.recon').forEach(d => { d.open = true; });   // folded on the page (v139)
     const rec = document.getElementById('erpDashRecon');
     const part = p => { const e = rec && rec.querySelector(`[data-part="${p}"]`); return e ? txt(e) : null; };
     const list = [...document.querySelectorAll('#clinicDash .clinic-name')].map(e => ({ name: txt(e), row: txt(e.closest('.card')) }));
@@ -145,7 +146,7 @@ const kd = s => { const m = String(s || '').replace(/,/g, '').match(/(-?\d+(?:\.
   check('all: Dr. Ghaith (no sales target) — says only that the Today screen has no sales figure for him', /no sales target — no sales figure on the Today screen/.test((c.people.find(x => x.rep === G) || {}).t || ''), c.people);
   // a figure that would not match the Today screen is said, never claimed equal
   const offc = await page.evaluate(() => { const real = UMCore.monthAchievement; UMCore.monthAchievement = (...a) => { const b = real(...a); return Object.assign({}, b, { amount: b.amount + 1 }); };
-    try{ setClinicRepFilter('Mariam'); renderClinicDash(); return bestMonthRevenue('Mariam').amount + ' | ' + document.getElementById('erpDashRecon').innerText.replace(/\s+/g, ' '); } finally { UMCore.monthAchievement = real; } });
+    try{ setClinicRepFilter('Mariam'); renderClinicDash(); document.querySelectorAll('details.recon').forEach(d => { d.open = true; }); return bestMonthRevenue('Mariam').amount + ' | ' + document.getElementById('erpDashRecon').innerText.replace(/\s+/g, ' '); } finally { UMCore.monthAchievement = real; } });
   check('a figure that differs from the Today screen is said, never claimed equal', /The Today screen shows 92\.000 KD/.test(offc) && /please report this difference/.test(offc) && !/the Today screen figure/.test(offc), offc);
   // ---- a rep sees her own ----
   await boot(M, 'rep');
