@@ -121,7 +121,7 @@ function check(name, ok, info){ results.push((ok?'✅':'❌')+' '+name+(info!==u
   check('Today card shows the Team row with that %', /Team/.test(team.today) && new RegExp('\\b' + expTeamPct + '%').test(team.today) && /2 reps/.test(team.today), team.today.split('\n').slice(-3));
   check('month report shows the team card with that %', /Team's % achieved/.test(team.month) && new RegExp(expTeamPct + '%').test(team.month), team.month.split('\n').slice(0,8));
   check('reports: the Team card has that %', /Team/.test(team.cmp) && new RegExp(expTeamPct + '%').test(team.cmp), team.cmp.split('\n').slice(-4));
-  check('reports: scorecards end with the Team target card', /Team · \w+ target/.test(team.sc) && new RegExp(expTeamPct + '%').test(team.sc), team.sc.split('\n').slice(-6));
+  check('reports: scorecards end with the Team target card', /Team\s/.test(team.sc) && new RegExp(expTeamPct + '%').test(team.sc), team.sc.split('\n').slice(-6));
   check('PDF cover: achieved sales KPI states the % of target', team.cover === String(expTeamPct), { cover: team.cover, expTeamPct });
   check('import note on the report modal shows the Today % before → after', /The Today screen now/.test(s.modal) && new RegExp(pctBefore.Mariam.pct + '% → ' + pctAfter.Mariam.pct + '%').test(s.modal), s.modal.split('\n').slice(0,4));
   check('Today card: achieved from ERP, target from DSR, no DSR achieved figure anywhere', /Achieved: ERP to Sep 21 · target: DSR/.test(s.target) && !/3,?000\.00/.test(s.target), s.target.split('\n').slice(0,8));

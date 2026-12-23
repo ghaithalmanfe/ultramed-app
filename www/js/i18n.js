@@ -3043,6 +3043,7 @@
   var PATTERNS = [
     [/^Invoiced ([\d,.]+) (?:KD|د\.ك) · (.+) · (.+)$/, function (m) { return 'فُوتر ' + m[1] + ' د.ك · ' + m[2] + ' · ' + m[3]; }],
     [/^No invoice within (\d+) days$/, function (m) { return 'لا فاتورة خلال ' + m[1] + ' يومًا'; }],
+    [/^\+(\d+) by phone$/, function (m) { return '+' + m[1] + ' بالهاتف'; }],
     [/^(\d+) waiting$/, function (m) { return m[1] + ' بانتظار الفاتورة'; }],
     [/^(\d+) not invoiced$/, function (m) { return m[1] + ' لم تُفوتر'; }],
     // v128: English screens on an Arabic computer — text with figures or names that was written in Arabic in both languages

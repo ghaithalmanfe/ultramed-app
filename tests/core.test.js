@@ -290,6 +290,10 @@ describe('computeScoreForVisits', () => {
     assert.equal(s.priorityCovered, 1); // only c1
     assert.equal(s.priorityPct, 50);
   });
+  test('coverage counts her own clinics only: a colleague\'s or a closed clinic visited never makes it more than 100 %', () => {
+    const s = core.computeScoreForVisits('Mariam', ['c1', 'c2', 'c3', 'c4', 'c5'].map(clinicId => ({ rep: 'Mariam', clinicId })), CLINICS);
+    assert.deepEqual([s.covered, s.assignedCount, s.coveragePct], [3, 3, 100]);
+  });
   test('a rep with no visits and no clinics gets zeros, not NaN', () => {
     const s = core.computeScoreForVisits('Nobody', VISITS, CLINICS);
     assert.equal(s.visits, 0);

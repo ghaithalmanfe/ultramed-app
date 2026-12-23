@@ -259,7 +259,9 @@ function orderFunnelHTML(rep, base){
   const fs = (rep ? [rep] : REPS).map(r => UMCore.orderFunnel(data, { from: b.from, to: b.to, rep: r, links }));
   const f = k => fs.reduce((a, x) => a + x[k], 0);
   const seg = (v, c, w) => `<div class="fn-r"><span>${w}</span><i><u class="${c}" style="width:${n ? Math.min(100, Math.max(v ? 3 : 0, Math.round(v / n * 100))) : 0}%"></u></i><b>${v}</b></div>`;
-  const open = `${f('waiting') ? `<span class="ord-link wait">${I('clock')}<span>${f('waiting')} waiting</span></span>` : ''}${f('none') ? `<span class="ord-link no">${I('alert')}<span>${f('none')} not invoiced</span></span>` : ''}`;
+  // orders with no visit (by phone or remote): counted in the month's orders, never in the visits' conversion
+  const phone = UMCore.dedupeVisits(base.filter(v => v.orderTaken && !UMCore.isFieldVisit(v) && (!rep || v.rep === rep))).unique.length;
+  const open = `${phone ? `<span class="ord-link">${I('phone')}<span>+${phone} by phone</span></span>` : ''}${f('waiting') ? `<span class="ord-link wait">${I('clock')}<span>${f('waiting')} waiting</span></span>` : ''}${f('none') ? `<span class="ord-link no">${I('alert')}<span>${f('none')} not invoiced</span></span>` : ''}`;
   return `<div class="fn-card" data-rep="${esc(rep || 'team')}">${seg(n, 'v', 'Visits')}${seg(f('orders'), 'o', 'Orders')}${seg(f('invoiced'), 'i', 'Invoiced')}
     ${!open ? '' : rep ? `<button class="fn-x" onclick="openOrdersOpen('${jsArg(rep)}')">${open}</button>` : `<div class="fn-x">${open}</div>`}</div>`;
 }
@@ -1355,7 +1357,7 @@ function svgBars(data, opts){
   const bw = 100/data.length;
   return `<svg viewBox="0 0 320 130" style="width:100%; height:auto;" preserveAspectRatio="none">
     ${data.map((d,i)=>{
-      const h = Math.max(2, (d.v/max)*88);
+      const h = Math.max(2, (d.v/max)*80);
       const x = i*(320/data.length)+ (320/data.length)*0.18;
       const w = (320/data.length)*0.64;
       // the largest bar carries its value in the home chart's dark pill; the others in plain ink
@@ -1547,11 +1549,11 @@ function renderGuidanceBlock(rep, s){
   const n = buildNarrative(rep, s, prev);
   const items = [...n.opportunities, ...n.strengths];
   if(!items.length) return '';
-  return `<div class="guidance-block">
-    <div class="guidance-head">${currentUser.role==='supervisor' && rep!==currentUser.name ? I('target')+' Coaching guidance' : I('target')+' Your focus this period'}</div>
+  return `<details class="guidance-block">
+    <summary class="guidance-head">${currentUser.role==='supervisor' && rep!==currentUser.name ? I('target')+' Coaching guidance' : I('target')+' Your focus this period'}</summary>
     ${n.opportunities.slice(0,3).map(x=>`<div class="pr-list-item"><div class="pr-icon opp">!</div><div>${x.opp}${x.action?`<div class="pr-action">→ ${x.action}</div>`:''}</div></div>`).join('')}
     ${n.opportunities.length===0 ? `<div class="pr-list-item"><div class="pr-icon good">✓</div><div>Every tracked metric is at or above target this period — excellent, consistent work.</div></div>` : ''}
-  </div>`;
+  </details>`;
 }
 
 // ---- EMAIL → TASKS ----

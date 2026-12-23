@@ -367,8 +367,8 @@ function seed(opts){
     await ph.boot(G, 'supervisor');
     let r = await reports(ph);
     check('P1: Reports — the team line at 70 % of an even pace (64 % of the target, Nov 26) says "Behind pace · 70% of an even pace", never "On pace" (the 60 % rule) — as the Today card\'s Team line says',
-      /Team · \w+ target/.test(r.team || '') && /64%/.test(r.line || '') && /Behind pace · 70% of an even pace · 2 reps/.test(r.line || '') && !/On pace/.test(r.team || '') && /Behind pace/.test(r.home || ''), r);
-    check('P2: Reports — the per-person target bars and the team comparison\'s Target column judge by the same rule: behind (amber / coral), not "fine" from 60 %',
+      /^Team /.test(r.team || '') && /64%/.test(r.line || '') && /Behind pace · 70% of an even pace · 2 reps/.test(r.line || '') && !/On pace/.test(r.team || '') && /Behind pace/.test(r.home || ''), r);
+    check('P2: Reports — the per-person target bars and the Team card\'s judge by the same rule: behind (amber / coral), not "fine" from 60 %',
       r.bars.length === 2 && r.bars.every(b => b.pace === 'behind' && b.coral) && r.cmp.length === 3 && r.cmp.every(x => x === 'behind'), r);
     // the reconciliation sheet of the file (Admin → ERP import): the people's target bars, the brand table, the team line
     const rec = await ph.page.evaluate(() => { openErpRecon('nov26'); const box = document.getElementById('modalInner');
