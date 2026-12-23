@@ -2960,7 +2960,7 @@ describe('UMI18N dictionary', () => {
       ["🎂 Birthday today! — get a greeting or a fitting gift ready", "🎂 عيد ميلاده اليوم! — جهّزي تهنئة أو هدية مناسبة"],
       ["🎂 Birthday in 1 day — get a greeting or a fitting gift ready", "🎂 عيد ميلاده بعد 1 يوم — جهّزي تهنئة أو هدية مناسبة"],
       ["🎂 Birthday in 12 days — get a greeting or a fitting gift ready", "🎂 عيد ميلاده بعد 12 يوم — جهّزي تهنئة أو هدية مناسبة"],
-      ["📝 The last visit had no order — reason: \"Stock still available\" — deal with it on the next visit", "📝 آخر زيارة بلا أوردر — السبب: \"Stock still available\" — عالجه في الزيارة القادمة"],
+      ["📝 The last visit had no order — reason: \"Stock still available\" — deal with it on the next visit", "📝 آخر زيارة بلا أوردر — السبب: \"عنده ستوك\" — عالجه في الزيارة القادمة"],
       ["10 / 0 · last visit 7 أكتوبر", "10 / 0 · آخرها 7 أكتوبر"],
       ["3 invoice lines", "3 سطر"],
       ["🎁 Handovers (0)", "🎁 التسليمات (0)"],
