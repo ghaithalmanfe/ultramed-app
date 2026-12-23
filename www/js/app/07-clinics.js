@@ -134,8 +134,8 @@ function erpDashReconHTML(d){
   const todayZero = one ? (listed(d.rep) && hasTarget(d.rep)) : REPS.some(hasTarget);
   const noFile = ms.fallback ? `<div style="color:var(--amber-ink); font-size:11.5px; margin-top:4px;"><span>${todayZero ? 'No sales file for this month yet: the Today screen shows 0 until one is uploaded.' : 'No sales file for this month yet.'}</span></div>` : '';
   const missing = ms.missing ? `<div id="erpDashMissing" style="color:var(--amber-ink); font-weight:600; font-size:11.5px; line-height:1.55; margin-top:4px;">⚠️ ${ms.missing} <span>sales files did not load on this device — their invoices are not counted here.</span> <span class="link" style="color:var(--teal); cursor:pointer;" onclick="retryErpRows().then(() => { if(activeView === 'clinics' && clinicMode === 'dash') renderClinicDash(); }).catch(e => console.warn('retry sales rows', e))">🔄 <span>Load them again</span></span></div>` : '';
-  return `<div id="erpDashRecon" style="margin:10px 0 4px; padding:9px 11px; border-radius:10px; background:var(--paper); font-size:12.5px; line-height:1.5;">
-    <div style="font-weight:700; margin-bottom:4px;">🧮 <span>How this card adds up to the month's sales</span></div>
+  // folded (v139): it explains the figure above; open by itself when something is missing from it
+  return `<details class="recon"${noFile || missing || offNote ? ' open' : ''}><summary>${msT("How this card adds up to the month's sales")}</summary><div id="erpDashRecon" style="margin:10px 0 4px; padding:9px 11px; border-radius:10px; background:var(--paper); font-size:12.5px; line-height:1.5;">
     ${line('clinics', 'Clinics — the Bought list', parts.clinics)}
     ${line('channels', 'Online / channels', parts.channels)}
     ${line('ignored', 'Ignored accounts', parts.ignored)}
@@ -143,7 +143,7 @@ function erpDashReconHTML(d){
     ${oneNote}${people}${team}${offNote}
     ${muted('Online / channel and ignored accounts count in the month for the salesman who issued them; they are not in the clinic lists.')}
     ${noFile}${missing}
-  </div>`;
+  </div></details>`;
 }
 function erpDashSection(){
   const d = erpDashData();

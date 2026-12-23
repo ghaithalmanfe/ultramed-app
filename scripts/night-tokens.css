@@ -43,3 +43,4 @@
   :root[data-look="day"] header.top{background:rgba(251,248,242,.92) !important;}
   @media (max-width:1023px){ :root[data-look="night"] nav.bottom{background:#18261F !important; backdrop-filter:none;} :root[data-look="night"] header.top{background:#0F1C17 !important; box-shadow:16px 0 0 #0F1C17, -16px 0 0 #0F1C17;} }
   :root[data-look="night"] .gate, :root[data-look="night"] #gate{background:radial-gradient(90% 46% at 78% -6%,#3A515B 0,transparent 72%),radial-gradient(90% 40% at 60% 108%,rgba(63,90,28,.55) 0,transparent 74%),#0A1410 !important;}
+:root[data-look="night"] :is(img.br-pic, .brand-body .product-item img.pthumb, .cal-pt){background:#fff;}  /* a product photo stands on white at night too */
