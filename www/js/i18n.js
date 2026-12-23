@@ -3042,6 +3042,7 @@
     return String(t).split(', ').map(function (x) { return N[x] || x; }).join('، ');
   }
   var PATTERNS = [
+    [/^(\d+) visits, (\d+) became orders$/, function (m) { return m[1] + ' زيارة، ' + m[2] + ' منها صارت طلبات'; }],
     [/^Invoiced ([\d,.]+) (?:KD|د\.ك) · (.+) · (.+)$/, function (m) { return 'فُوتر ' + m[1] + ' د.ك · ' + m[2] + ' · ' + m[3]; }],
     [/^No invoice within (\d+) days$/, function (m) { return 'لا فاتورة خلال ' + m[1] + ' يومًا'; }],
     [/^\+(\d+) by phone$/, function (m) { return '+' + m[1] + ' بالهاتف'; }],
