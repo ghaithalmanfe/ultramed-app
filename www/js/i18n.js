@@ -2043,6 +2043,8 @@
     'Behind pace': 'متأخر عن التارغت',
     'Achieved': 'تحقق التارغت',
     // v137: what was still English on the Arabic screens
+    'Add a doctor': 'إضافة طبيب',
+    'Doctors & notes': 'الأطباء والملاحظات',
     "Sales (ERP-verified)": "المبيعات (من ملف ERP)",
     "Sales (uploaded)": "المبيعات (من ملف ERP)",
     "Stock still available": "عنده ستوك",

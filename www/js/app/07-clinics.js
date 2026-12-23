@@ -1057,6 +1057,7 @@ async function submitAddClinic(confirmed){
   renderClinics();
   saveToast(r, 'clinics', '🌟 New clinic added — territory growing');
 }
+let _docAddOpen = null;   // the clinic whose "Add a doctor" is unfolded: a repaint of its card keeps it so
 
 function openClinicDetail(id){
   const c = clinics.find(x=>x.id===id);
@@ -1097,9 +1098,10 @@ function openClinicDetail(id){
           ${lostDoctorsLine(c)}
           ${dupDoctorsLine(c)}
           <div id="docListInModal">${renderDoctorRows(c)}</div>
+          <details class="doc-add"${(c.doctors||[]).length && _docAddOpen !== c.id ? '' : ' open'} ontoggle="_docAddOpen = this.open ? '${jsArg(c.id)}' : null"><summary>${I('plus')} <span>Add a doctor</span></summary>
           <input type="text" id="newDocName" dir="auto" placeholder="Doctor name">
           <div class="chip-row" id="newDocTitleChips" style="margin-top:8px;">${SPECIALTIES.map(t=>`<div class="chip small" data-title="${t}" onclick="pickDocTitle(this)">${SPECIALTY_PLAYBOOK[t].icon} ${t}</div>`).join('')}</div>
-          <button class="btn secondary small" onclick="addDoctor('${jsArg(c.id)}')">Add doctor</button>`)}
+          <button class="btn secondary small" onclick="addDoctor('${jsArg(c.id)}')">Add doctor</button></details>`)}
         ${ownSec('compass', decisionMapBlock(c))}
         ${sec('clock', 'Visit history', cVisits.length===0 ? '<div style="color:var(--muted); font-size:13.5px;">No visits yet.</div>' :
       cVisits.map(v=>`<div class="visit-hist">${v.callOnly?`<em>${CHANNEL_LABELS[v.channel]||'📞 Call'}${v.contactName?' with '+esc(v.contactName):''}</em> · `:''}${UMCore.isEventVisit(v) ? `<em dir="auto">${esc(UMCore.visitLabel(v, '', uiLang === 'ar'))}</em> · ` : ''}<strong>${fmtDate(v.date)}</strong>${v.orderTaken?' · '+money(v.orderTotal):''} · ${esc(v.rep)}${jointTag(v)}${v.mood?' · '+({pleased:'😊',neutral:'😐',concerned:'😟'}[v.mood]||''):''}${v.editHistory&&v.editHistory.length?` · <span style="color:var(--amber-ink); cursor:pointer;" onclick="event.stopPropagation(); showEditHistory('${jsArg(v.id)}')">✏️ edited</span>`:''}${contactNames(v,c)?`<br><span style="color:var(--muted); font-size:12.5px;">👥 ${esc(contactNames(v,c))}</span>`:''}${rxLinesHTML(v,c)}${v.notes ? (rxPadsOf(v) ? '' : '<br>')+esc(v.notes) : ''}
