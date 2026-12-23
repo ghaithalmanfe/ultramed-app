@@ -634,7 +634,7 @@
     'Coverage': 'التغطية',
     'Compare': 'مقارنة',
     'Sales trend': 'اتجاه المبيعات',
-    'Sales by rep': 'الطلبات المسجّلة بالتطبيق حسب المندوبة',   // the chart counts orders logged in the app (its English is harness-read: audit-fixes RE-3)
+    'Sales by rep': 'المبيعات حسب المندوب',   // ERP invoices (v133)
     'Visit outcome': 'نتيجة الزيارة',
     'Orders won vs. no order': 'طلبيات مقابل بدون طلبية',
     'Sales by brand': 'المبيعات حسب البراند',
