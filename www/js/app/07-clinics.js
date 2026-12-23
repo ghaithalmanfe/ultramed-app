@@ -159,7 +159,9 @@ function erpDashSection(){
     {l:'Bought', v: clinicBuyers.length, c:'#2E784C'},
     {l:"Didn't buy", v: d.nonBuyers.length, c:'#E5E5EA'},
   ], {centerLabel:'customers'}));
-  const topBars = svgBars(clinicBuyers.slice(0,8).map(b=>({l:b.name, v:Math.max(0,b.net), t:money(b.net), c:'#2E784C'})));
+  // one row each, the whole name and the whole amount: eight upright bars ran into each other on a phone (v142)
+  const topMax = Math.max(1, ...clinicBuyers.slice(0,8).map(b=>b.net));
+  const topBars = clinicBuyers.length ? `<div class="hbars">${clinicBuyers.slice(0,8).map(b=>`<div class="hb"><span class="hbn" dir="auto">${esc(b.name)}</span><b>${money(b.net)}</b><i><u style="width:${Math.max(2, Math.min(100, b.net/topMax*100)).toFixed(1)}%"></u></i></div>`).join('')}</div>` : svgBars([]);
   const CLS = ['A','B','C','D','F'];
   const clsBars = svgBars(CLS.map(k=>({l:k, v:d.nonBuyers.filter(x=>x.c.cls===k).length, c:clsColor(k)})));
   const rows = erpDashTab==='not'
