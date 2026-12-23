@@ -1232,7 +1232,7 @@ function msHeroHTML(v, m, P, tt){
       <span class="ms-hl htgt">${msT(team && pair.length && unmeas.length ? 'Target of the people with a sales figure' : 'Monthly Target')}</span>${goal > 0 ? `<span class="ms-hv htgt" data-ms="of-target" data-value="${goal}">${msKwd(goal)}</span>` : `<span class="ms-hv htgt none" data-ms="of-target" data-value="">—</span>`}
       <span class="ms-hl hach">${closed ? msLab('Achieved', 'المحقق في الشهر') : msLab('Achieved', 'المحقق منذ بداية الشهر')}</span>${amount != null ? `<span class="ms-hv hach" data-ms="sales" data-value="${amount}">${msFils(amount)}</span>` : `<span class="ms-hv hach none" data-ms="sales" data-value="">—</span>`}
       <div class="ms-hbar" role="img" aria-label="${esc(pct == null ? '—' : pct1 + '%')}"><i style="width:${pct == null ? 0 : Math.max(0, Math.min(100, pct1))}%;"></i></div>
-      <div class="ms-hrem">${val('', remaining)}<span class="ms-hl">${msT('Remaining')}</span></div>
+      <div class="ms-hrem"><span class="ms-hl">${msT('Remaining')}</span>${val('', remaining)}</div>
     </div>`;
   const m2 = `<div class="ms-hcol m2">
       <span class="ms-hl">${msT('Remaining')}</span>${val('remaining', remaining)}
