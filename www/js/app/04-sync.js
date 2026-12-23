@@ -2212,7 +2212,6 @@ async function loadAllNow(opts){
     document.getElementById('gate').style.display = 'none';
     document.getElementById('app').style.display = 'block';
     document.getElementById('bottomNav').style.display = 'flex';
-    welcomeDismissed = false;
     try{ renderAll(); _onScreen.drawn = drawnFor; _onScreen.hour = new Date().getHours(); }catch(e){ console.error('drawing the screen', e); } // (v129: start-up goes on; the next round draws again)
     copyLineSet('updating');
     updateSyncBadge();

@@ -21,15 +21,28 @@ function shiftCal(dir){
 }
 function calGoToday(){ calAnchor = todayStr(); calSelected = todayStr(); renderCalendar(); }
 function selectCalDay(d){ calSelected = d; renderCalendar(); }
-function calDots(info){
-  const dots = [];
-  // planned = hollow (not done yet), everything else = filled
-  if(info.planned.length) dots.push('background:transparent; box-shadow:inset 0 0 0 1.5px var(--green);');
-  if(info.visits.length) dots.push('background:var(--sage);');
-  if(info.followUps.length) dots.push('background:var(--amber);');
-  if(info.tasks.length) dots.push('background:var(--purple);');
-  if(info.events.length) dots.push('background:#3478F6;');
-  return dots.map(c=>`<i style="${c}"></i>`).join('');
+// A day as a picture (v136): one bar per person — filled = field visits done, outlined = planned and still to do — in
+// her colour (repTone), a star for a team event, a dot for a follow-up or a task. The same visits as everywhere (fieldVisitsOf).
+function repTone(r){ const i = REPS.indexOf(r); return `var(--rep-${i < 0 ? 4 : i % 4 + 1})`; }
+function calBars(d, info){
+  const people = calRepFilter === 'all' && currentUser.role === 'supervisor' ? REPS : [calRepFilter === 'all' ? currentUser.name : calRepFilter];
+  const led = UMCore.fieldVisitsOf(info.visits), ahead = d >= todayStr(), px = n => Math.min(26, 5 + n * 3);
+  return people.map(r => {
+    const mine = people.length === 1 ? led : led.filter(v => v.rep === r), seen = new Set(mine.map(v => v.clinicId));
+    const todo = ahead ? info.planned.filter(p => (people.length === 1 || p.rep === r) && !seen.has(p.clinicId)).length : 0;
+    return `<span class="cb" style="--c:${repTone(r)};">${todo ? `<i class="o" style="height:${px(todo)}px"></i>` : ''}${mine.length ? `<i style="height:${px(mine.length)}px"></i>` : ''}</span>`;
+  }).join('');
+}
+function calMarks(info){
+  return `${info.events.length ? I('star') : ''}${info.followUps.length ? '<i class="f"></i>' : ''}${info.tasks.length ? '<i class="t"></i>' : ''}`;
+}
+function calPic(d, info){ return `<span class="cal-marks">${calMarks(info)}</span><span class="cal-bars">${calBars(d, info)}</span>`; }
+// The month in one line: the visits done in it and how many became orders.
+function calHeadline(){
+  const el = document.getElementById('calHead'); if(!el) return;
+  const m = getMonthDates(calAnchor), vs = (currentUser.role === 'supervisor' ? visits : visibleVisits()).filter(v => UMCore.inRange(v.date, m[0], m[m.length - 1]));
+  const f = UMCore.fieldVisitsOf(vs, calRepFilter === 'all' ? null : calRepFilter);
+  el.textContent = `${f.length} visits, ${f.filter(v => v.orderTaken && (calRepFilter === 'all' || v.rep === calRepFilter)).length} became orders`;
 }
 function renderCalendar(){
   if(!calAnchor) calAnchor = todayStr();
@@ -37,6 +50,9 @@ function renderCalendar(){
   const body = document.getElementById('calBody');
   if(!body) return;
   const label = document.getElementById('calRangeLabel');
+  calHeadline();
+  const lg = document.getElementById('calWho');
+  if(lg) lg.innerHTML = currentUser.role === 'supervisor' ? REPS.map(r => `<span data-notr><i style="background:${repTone(r)};"></i>${esc(r)}</span>`).join('') : '';
   const DOW = uiLang === 'ar' ? ['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت']
                              : ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   if(calMode==='month'){
@@ -50,7 +66,7 @@ function renderCalendar(){
       const n = parseInt(d.slice(8),10);
       const wkend = !UMCore.isWorkday(d); // Fri/Sat — the weekend
       const cls = ['cal-cell', d===todayStr()?'today':'', d===calSelected?'sel':'', wkend?'wkend':''].join(' ');
-      html += `<button class="${cls}" onclick="selectCalDay('${jsArg(d)}')"><span>${n}</span><span class="cal-dots">${calDots(info)}</span></button>`;
+      html += `<button class="${cls}" onclick="selectCalDay('${jsArg(d)}')"><span>${n}</span>${calPic(d, info)}</button>`;
     }
     html += '</div>';
     body.innerHTML = html;
@@ -62,7 +78,7 @@ function renderCalendar(){
     if(window.matchMedia && window.matchMedia('(max-width: 600px)').matches){
       body.innerHTML = `<div class="cal-rail">${dates.map((d, i) => {
         const info = calDayData(d), cls = ['cal-cell', 'rail', d===todayStr()?'today':'', d===calSelected?'sel':'', !UMCore.isWorkday(d)?'wkend':''].join(' ');
-        return `<button class="${cls}" onclick="selectCalDay('${jsArg(d)}')"><span class="rd">${DOW[i]}</span><span>${parseInt(d.slice(8),10)}</span><span class="cal-dots">${calDots(info)}</span></button>`;
+        return `<button class="${cls}" onclick="selectCalDay('${jsArg(d)}')"><span class="rd">${DOW[i]}</span><span>${parseInt(d.slice(8),10)}</span>${calPic(d, info)}</button>`;
       }).join('')}</div>`;
       renderCalAgenda();
       return;
@@ -84,12 +100,16 @@ function renderCalendar(){
             <div style="font-weight:700; font-size:13.5px;">${dt.toLocaleDateString(uiLocale(),{weekday:'short', month:'short', day:'numeric'})}${isToday?' · Today':''}</div>
             <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">${counts || 'Nothing scheduled'}</div>
           </div>
-          <span class="cal-dots" style="height:auto;">${calDots(info)}</span>
+          <span class="cal-wk">${calPic(d, info)}</span>
         </div>
       </div>`;
     }).join('');
   }
   renderCalAgenda();
+}
+// One line's picture: the first product discussed, else what the line is — ringed in the person's colour, the word under it.
+function calIc(ic, rep, word, pr){
+  return `<span class="cal-ic" style="--c:${repTone(rep)};"><span class="p">${pr ? prodThumb(pr, 'cal-pt') : I(ic)}</span><small>${word}</small></span>`;
 }
 function renderCalAgenda(){
   const el = document.getElementById('calAgenda');
@@ -103,7 +123,7 @@ function renderCalAgenda(){
   const rows = [];
   info.events.forEach(ev=>{
     rows.push(`<div class="cal-item clickable" onclick="openEditEvent('${jsArg(ev.id)}')">
-      <span class="tag" style="background:#E8F0FE; color:#3478F6;">EVENT</span>
+      ${calIc('star', ev.rep, 'EVENT')}
       <div style="flex:1;">
         <div style="font-size:14px; font-weight:600;">${esc(ev.title)}${ev.rep==='all'?' <span style="color:var(--muted); font-weight:400;">· Whole team</span>':repTag(ev.rep)}</div>
         <div style="font-size:12px; color:var(--muted);">${ev.time?esc(ev.time)+' · ':''}${esc(ev.type)}${ev.notes?' · '+esc(ev.notes):''}</div>
@@ -112,7 +132,7 @@ function renderCalAgenda(){
   });
   info.planned.forEach(p=>{
     rows.push(`<div class="cal-item clickable" onclick="calOpenPlanner('${jsArg(d)}')">
-      <span class="tag" style="background:var(--green-dim); color:var(--green);">PLAN</span>
+      ${calIc('calendar', p.rep, 'PLAN')}
       <div style="flex:1;">
         <div style="font-size:14px; font-weight:600;">${esc(cname(p.clinicId))}${repTag(p.rep)}</div>
         ${p.note?`<div style="font-size:12px; color:var(--muted);">${esc(p.note)}</div>`:''}
@@ -121,7 +141,7 @@ function renderCalAgenda(){
   });
   info.followUps.forEach(c=>{
     rows.push(`<div class="cal-item clickable" onclick="openClinicDetail('${jsArg(c.id)}')">
-      <span class="tag" style="background:var(--amber-dim); color:var(--amber-ink);">FOLLOW-UP</span>
+      ${calIc('clock', c.rep, 'FOLLOW-UP')}
       <div style="flex:1;">
         <div style="font-size:14px; font-weight:600;">${esc(c.name)}${repTag(c.rep)}</div>
         <div style="font-size:12px; color:var(--muted);">${statusLabel(c.nextFollowUp)}</div>
@@ -132,7 +152,7 @@ function renderCalAgenda(){
     const ev = UMCore.isEventVisit(v), kind = v.callOnly ? 'CALL' : v.orderOnly ? 'ORDER' : ev ? 'EVENT DAY' : 'VISITED';
     const open = ev && !v.clinicId ? (canEditVisit(v) ? `openEditVisit('${jsArg(v.id)}')` : '') : `openClinicDetail('${jsArg(v.clinicId)}')`;
     rows.push(`<div class="cal-item${open ? ' clickable' : ''}"${open ? ` onclick="${open}"` : ''}>
-      <span class="tag" style="background:var(--sage-dim); color:var(--sage-ink);">${kind}</span>
+      ${calIc(v.callOnly ? 'phone' : v.orderTaken ? 'cart' : 'check', v.rep, kind, (v.products || []).map(findProduct).find(p => p && p.img))}
       <div style="flex:1;">
         <div style="font-size:14px; font-weight:600;"><span dir="auto">${esc(ev ? clinicLabel(v.clinicId, v) : cname(v.clinicId))}</span>${repTag(v.rep)}${jointTag(v)}</div>
         <div style="font-size:12px; color:var(--muted);">${v.orderTaken?'Order taken · '+money(v.orderTotal||0):(v.callOnly?'Remote follow-up':'No order')}${rxShortHTML(v)}</div>
@@ -142,7 +162,7 @@ function renderCalAgenda(){
   });
   info.tasks.forEach(t=>{
     rows.push(`<div class="cal-item">
-      <span class="tag" style="background:var(--purple-dim); color:var(--purple-ink);">TASK</span>
+      ${calIc('clipboard', t.rep, 'TASK')}
       <div style="flex:1;">
         <div style="font-size:14px; font-weight:600;">${esc(t.text)}${repTag(t.rep)}</div>
       </div>
@@ -561,10 +581,6 @@ function renderAllNow(){
   const stamp = document.getElementById('headerStamp');
   stamp.childNodes[0].textContent = msInitials(msName(currentUser.name));
   stamp.classList.toggle('sup', currentUser.role==='supervisor');
-  const adminBtn = document.getElementById('adminPanelBtn');
-  if(adminBtn) adminBtn.style.display = currentUser.role==='supervisor' ? 'block' : 'none';
-  const erpBtn = document.getElementById('erpImportBtn');
-  if(erpBtn) erpBtn.style.display = currentUser.role==='supervisor' ? '' : 'none';
   const mgBtn = document.getElementById('manageClinicsBtn');
   if(mgBtn) mgBtn.style.display = currentUser.role==='supervisor' ? '' : 'none';
   // the shell: who is signed in (top bar), the supervisor's own entries (navigation), the title and active item
@@ -630,7 +646,6 @@ function contactNames(v, clinic){
 // Records flagged orderOnly are phone/remote orders, not field visits.
 // They count toward revenue but must not inflate visit counts.
 function isFieldVisit(v){ return UMCore.isFieldVisit(v); }
-function visibleFieldVisits(){ return visibleVisits().filter(isFieldVisit); }
 
 // ---- MONTHLY TARGETS ----
 // Birthdays coming up + doctors whose follow-up rhythm is overdue — the
@@ -1414,10 +1429,6 @@ function msWeekLine(v, W){
 // Its first line is the amount a working day the target needs (execDashboard's perDay); then the follow-ups due and the
 // customers to act on (execDashboard.act); then the first point of the Report's sales coach (UMCore.coachInsights, m.coach).
 // ---- the sales advisor (the picture's card with its robot): what the app itself works out for the view — no AI ----
-// Two lines: the amount a working day the target needs (execDashboard's perDay) and the follow-ups due; "View
-// Recommendations" opens the whole advice: the follow-ups, the customers to act on (execDashboard.act) and the first
-// point of the Report's sales coach (UMCore.coachInsights, m.coach). The robot is an illustration.
-function msAdvHead(){ return `<div class="ms-ct"><span class="ms-ttl"><span class="ms-tile t-lime">${I('bulb')}</span><span>${msT('Sales advisor')}</span></span>${msInfo('act')}</div>`; }
 function msAdvLead(m){
   const D = m && msOf(m.D); if(!D) return '';
   const A = msOf(D.achievement) || {}, Pd = msOf(D.perDay) || {}, wd = msOf(Pd.workdays) || {};
@@ -2128,29 +2139,6 @@ async function removeMissedPlan(date, rep, clinicId){
   renderCalendar();
 }
 
-// ---- DORMANT CLINICS ----
-function renderDormant(){
-  const el = document.getElementById('dormantList');
-  const title = document.getElementById('dormantTitle');
-  if(!el || !title) return;
-  let list = UMCore.dormantClinics(clinics, visits, todayStr(), {days:30});
-  if(currentUser.role!=='supervisor') list = list.filter(c=>c.rep===currentUser.name);
-  const total = list.length;
-  list = list.slice(0,6);
-  if(list.length===0){ title.style.display='none'; el.innerHTML=''; return; }
-  title.style.display='';
-  el.innerHTML = list.map(c=>`
-    <div class="card clickable" onclick="openClinicDetail('${jsArg(c.id)}')" style="margin-bottom:8px;">
-      <div class="row-between">
-        <div>
-          <div class="clinic-name">${esc(c.name)}</div>
-          <div class="clinic-sub">Class ${esc(c.cls)}${currentUser.role==='supervisor'?' · '+esc(c.rep):''} · ${c.lastVisit ? c.daysSince+' days since last visit' : 'Never visited'}</div>
-        </div>
-        <span class="badge overdue">${c.lastVisit ? c.daysSince+'d' : 'new'}</span>
-      </div>
-    </div>`).join('')
-    + (total>6 ? `<div style="color:var(--muted); font-size:12px; text-align:center; padding:4px 0;">+ ${total-6} more priority clinic${total-6===1?'':'s'} going quiet</div>` : '');
-}
 
 function renderToday(){
   document.body.classList.toggle('on-today', activeView === 'today');
@@ -2169,8 +2157,6 @@ function renderToday(){
   renderDocCardsNudge();
   const all = visibleDueClinics();
   const due = v.kind === 'person' ? all.filter(c => c.rep === v.rep) : all;   // a person's screen: her follow-ups
-  const tts = document.getElementById('tileTeamSub');
-  if(tts) tts.textContent = (chatMsgs.length?chatMsgs.length+' messages':'Chat and photos') + (memories.length?' · '+memories.length+' memories':'');
   const hasAlerts = all.length>0;
   document.getElementById('headerDot').classList.toggle('show', hasAlerts);
   document.getElementById('navDotToday').classList.toggle('show', hasAlerts);
@@ -2178,13 +2164,8 @@ function renderToday(){
 
   // one card that cannot be drawn leaves only itself empty (v129, the security audit's C6: one odd record stopped the screen)
   const card = (name, f) => { try{ f(); }catch(e){ console.error('main screen card ' + name, e); } };
-  card('welcome', renderWelcome);
-  card('focus', renderFocusCard);
   card('occasions', renderOccasionsCard);
   card('missed', renderMissedPlans);
-  card('dormant', renderDormant);
-  card('streak', renderStreak);
-  card('badges', renderBadges);
   card('plan', renderPlanList);
   card('due', () => renderDueList(due));
   card('tasks', renderTasks);

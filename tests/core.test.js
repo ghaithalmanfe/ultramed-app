@@ -2860,7 +2860,7 @@ describe('UMI18N dictionary', () => {
     assert.equal(i18n.tr('Mariam · never visited'), 'Mariam · لم تُزر أبداً');
     assert.equal(i18n.tr('Class B · 17 (24%)'), 'فئة B · 17 (24%)');
     assert.equal(i18n.tr('Good evening, Dr. Ghaith'), 'مساء الخير، Dr. Ghaith');
-    assert.equal(i18n.tr('3 visits · 1 order'), '3 زيارة · 1 طلبية');
+    assert.equal(i18n.tr('3 visits · 1 order'), '3 زيارة · 1 أوردر');
     // round 3: the whole-day Restore's question and stops, the unfinished rename
     assert.match(i18n.tr("Restore data from 2026-11-13? The clinics, tasks and this month's visits become that day's backup: 0 clinics, 0 tasks and 1 visits of this month that it does not hold are removed. Past months' visits, the sales files and the product catalog stay as they are. Everything it replaces is, as it is now, in the full backup saved to this device at 14:05 or in today's backup (the data as it was before your restore at 13:50) (checked just now). Today's backup stays as it is."),
       /في النسخة الكاملة المحفوظة على هذا الجهاز الساعة 14:05 أو في نسخة اليوم الاحتياطية \(البيانات كما كانت قبل استرجاعك الساعة 13:50\) \(تم التحقق الآن\)\. ونسخة اليوم تبقى كما هي\.$/);
@@ -2870,7 +2870,7 @@ describe('UMI18N dictionary', () => {
     assert.match(i18n.tr("Restore failed. Part of what it had written could not be put back (no connection?). The data as it was is in today's backup (the data as it was before this restore). Check the connection, then tap Restore again."),
       /^فشل الاسترجاع\. تعذّر إرجاع جزء مما كتبه .* في نسخة اليوم الاحتياطية \(البيانات كما كانت قبل هذا الاسترجاع\)\. تحقق من الاتصال/);
     assert.equal(i18n.tr('⚠️ The rename of "Renova" to "Renova K." was not finished: the team list has the new name, 2 records (clinics, visits, tasks, plans, targets) still have the old one.'),
-      '⚠️ لم تكتمل إعادة تسمية «Renova» إلى «Renova K.»: قائمة الفريق تحمل الاسم الجديد، و2 سجلاً (عيادات، زيارات، مهام، خطط، أهداف) ما زالت بالاسم القديم.');
+      '⚠️ لم تكتمل إعادة تسمية «Renova» إلى «Renova K.»: قائمة الفريق تحمل الاسم الجديد، و2 سجلاً (عيادات، زيارات، مهام، خطط، تارغت) ما زالت بالاسم القديم.');
     assert.equal(i18n.tr('🔒 Not allowed for this login — kept on this phone, not sent (ask the supervisor)'), '🔒 غير مسموح لهذا الحساب — محفوظ على هذا الهاتف ولم يُرسل (اسأل المشرف)');
     assert.equal(i18n.tr('✅ Rename finished'), '✅ اكتملت إعادة التسمية');
   });
@@ -2901,7 +2901,7 @@ describe('UMI18N dictionary', () => {
     // the core's own source label and a grouped per-day amount (the money format, integration pass)
     assert.equal(i18n.tr('12,989.000 KD (ERP sales files) of 20,000.000 KD so far. Needs about 1,402 KD/day for the remaining 5 working days (Sun–Thu) — steer the visits toward clinics that already order.'),
       '12,989.000 د.ك (ملفات مبيعات ERP) من 20,000.000 د.ك حتى الآن. تحتاج نحو 1,402 د.ك/يوم لبقية 5 يوم عمل (الأحد–الخميس) — وجّه الزيارات نحو العيادات التي تشتري بالفعل.');
-    assert.equal(i18n.tr('Class A · 1,234.500 د.ك ordered'), 'فئة A · طلبيات بقيمة 1,234.500 د.ك');
+    assert.equal(i18n.tr('Class A · 1,234.500 د.ك ordered'), 'فئة A · أوردرات بقيمة 1,234.500 د.ك');
     assert.equal(i18n.tr('0 doctors · Mariam'), '0 أطباء · Mariam');
   });
   test('data is never translated: names, numbers, unknown text return null', () => {
@@ -2960,12 +2960,12 @@ describe('UMI18N dictionary', () => {
       ["🎂 Birthday today! — get a greeting or a fitting gift ready", "🎂 عيد ميلاده اليوم! — جهّزي تهنئة أو هدية مناسبة"],
       ["🎂 Birthday in 1 day — get a greeting or a fitting gift ready", "🎂 عيد ميلاده بعد 1 يوم — جهّزي تهنئة أو هدية مناسبة"],
       ["🎂 Birthday in 12 days — get a greeting or a fitting gift ready", "🎂 عيد ميلاده بعد 12 يوم — جهّزي تهنئة أو هدية مناسبة"],
-      ["📝 The last visit had no order — reason: \"Stock still available\" — deal with it on the next visit", "📝 آخر زيارة بلا طلب — السبب: \"Stock still available\" — عالجيه في الزيارة القادمة"],
+      ["📝 The last visit had no order — reason: \"Stock still available\" — deal with it on the next visit", "📝 آخر زيارة بلا أوردر — السبب: \"عنده ستوك\" — عالجه في الزيارة القادمة"],
       ["10 / 0 · last visit 7 أكتوبر", "10 / 0 · آخرها 7 أكتوبر"],
       ["3 invoice lines", "3 سطر"],
       ["🎁 Handovers (0)", "🎁 التسليمات (0)"],
       ["🗓️ Visit log (10)", "🗓️ سجل الزيارات (10)"],
-      ["No order: Stock still available", "بلا طلب: Stock still available"],
+      ["No order: Stock still available", "بلا أوردر: عنده ستوك"],
       ["+4 more in the detailed report", "+4 في التقرير المفصل"],
       ["2 of 52", "2 من 52"],
       ["⚠️ Lines not loaded on this device — 1,234.000 د.ك net · 120 lines", "⚠️ السطور لم تُحمَّل على هذا الجهاز — 1,234.000 د.ك net · 120 lines"],

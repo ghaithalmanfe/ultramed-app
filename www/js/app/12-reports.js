@@ -287,18 +287,12 @@ function renderReports(){
   document.getElementById('repVisits').textContent = fv.length;
   document.getElementById('repContacts').textContent = fv.reduce((s,v)=>s+UMCore.contactCount(v),0);
   document.getElementById('repOrders').textContent = rv.filter(v=>v.orderTaken).length;
-  // Sales are ERP invoices only (the owner's rule, 22 Dec): with no sales file for the range the box waits for one,
-  // and what the orders in the app add up to is only ever the small note under it.
-  const loggedRev = rv.reduce((s,v)=>s+(v.orderTotal||0),0);
+  // Sales are ERP invoices only (the owner's rule, 22 Dec): with no sales file for the range the box waits for one.
+  // What the orders in the app add up to is never written beside it (v137): two sales figures side by side read as a contradiction.
   const bounds = reportRangeBounds();
   const erpRev = erpRevenueForRange(bounds.from, bounds.to, reportRepFilter);
   document.getElementById('repRevenue').textContent = erpRev != null ? money(erpRev) : '—';
   document.getElementById('repRevenueLabel').textContent = erpRev != null ? 'Sales (ERP-verified)' : 'Sales — waiting for the ERP file';
-  const erpRow = document.getElementById('repErpRow');
-  if(erpRow){
-    erpRow.style.display = erpRev != null || loggedRev ? '' : 'none';
-    document.getElementById('repErpRevenue').textContent = `logged in app for the same period: ${money(loggedRev)}`;
-  }
   document.getElementById('repDiscount').textContent = money(rv.reduce((s,v)=>s+(v.orderDiscount||0),0));
   document.getElementById('repClinics').textContent = new Set(rv.map(v=>v.clinicId)).size;
   let overdueClinics = clinics.filter(c=>c.cls!=='Closed' && followStatus(c.nextFollowUp)==='overdue');
@@ -879,7 +873,6 @@ function teamRead(before){
   const chatNew = chatMsgs !== before.chat, memNew = memories !== before.memories;
   if(!chatNew && !memNew) return;
   if(typeof activeView !== 'undefined' && activeView === 'team'){ if(teamTab === 'mem'){ if(memNew) renderMemories(); } else if(chatNew) renderChat(); }
-  if(memNew && typeof activeView !== 'undefined' && activeView === 'today' && !_msHeld) renderBadges(); // the Memory Maker badge counts them (a home frame kept whole meanwhile: its swap draws them)
 }
 // keys: the lists to read (both when left out).
 async function loadTeam(keys){
@@ -1174,7 +1167,6 @@ async function saveMemory(){
     }
     if(window._pendingMem === pm){ window._pendingMem = null; if(memSheetShown(pm)) closeModal(); } // only this memory's sheet
     setTeamTab('mem');
-    renderBadges();
     // The real outcome (v122): "shared with the team" was said for a memory only kept on this phone.
     if(saved) showToast('\u{1F4F8} Memory shared with the team');
     else showToast(_memOnly.has('memories') ? "⚠️ This phone's storage is full — this memory is only in the app's memory: keep the app open until it uploads"
@@ -1200,71 +1192,10 @@ function renderMemories(){
 }
 
 // ---- MOTIVATION ENGINE ----
-const WELCOME_MSGS = [
- {e:'\u{1F31E}',m:"Every clinic you walk into today is a chance you didn't have yesterday."},
- {e:'\u{1F680}',m:"Big results come from ordinary visits done consistently. Let's go."},
- {e:'\u{1F3AF}',m:"You don't have to close every door \u2014 just knock on the right ones."},
- {e:'\u{1F4AA}',m:"The best rep isn't the loudest. It's the one who shows up again."},
- {e:'\u{1F331}',m:"Relationships compound. Today's coffee chat is next quarter's order."},
- {e:'\u2728',m:"Confidence comes from preparation. You know the catalogue \u2014 now go use it."},
- {e:'\u{1F9ED}',m:"A 'no' today is just information. Learn it, log it, move on."},
- {e:'\u{1F525}',m:"Momentum is built one logged visit at a time. Start now."},
- {e:'\u{1F91D}',m:"People buy from people. Be the rep they're glad walked in."},
- {e:'\u{1F4C8}',m:"Small wins stack. Two orders this week beats one perfect pitch."},
- {e:'\u{1F3C6}',m:"You're not selling toothpaste. You're selling better outcomes for patients."},
- {e:'\u{1F4A1}',m:"Ask one more question than you're comfortable asking. That's where deals live."},
- {e:'\u{1F30A}',m:"Consistency beats intensity. Show up, log it, repeat."},
- {e:'\u{1F5FA}',m:"Plan the day before the day plans you."},
- {e:'\u{1F48E}',m:"Your A-class clinics deserve your best hours, not your leftover ones."},
- {e:'\u{1F343}',m:"Follow-ups are where trust is built. Nothing falls through your cracks."},
- {e:'\u26A1',m:"Speed of follow-up is a competitive advantage. Yours is fast."},
- {e:'\u{1F9E0}',m:"Know the doctor before you know the pitch. Check the playbook."},
-];
-function pickWelcome(){
-  let last = -1;
-  try{ last = parseInt(localStorage.getItem('um_lastWelcome')); }catch(e){}
-  let i = Math.floor(Math.random()*WELCOME_MSGS.length);
-  if(WELCOME_MSGS.length>1){ let guard=0; while(i===last && guard++<8) i = Math.floor(Math.random()*WELCOME_MSGS.length); }
-  try{ localStorage.setItem('um_lastWelcome', i); }catch(e){}
-  return WELCOME_MSGS[i];
-}
-function renderWelcome(){
-  const el = document.getElementById('welcomeCard');
-  if(!el) return;
-  if(welcomeDismissed){ el.innerHTML=''; return; }
-  const w = pickWelcome();
-  const hr = new Date().getHours();
-  const greet = hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
-  const first = currentUser.name.replace('Dr. ','').split(' ')[0];
-  el.innerHTML = `<div class="welcome">
-    <button class="wclose" onclick="dismissWelcome()">&times;</button>
-    <div class="wemoji">${w.e}</div>
-    <div class="wmsg">${greet}, ${esc(first)}.</div>
-    <div class="wsub">${esc(w.m)}</div>
-  </div>`;
-}
-function dismissWelcome(){ welcomeDismissed = true; renderWelcome(); }
 
 // --- streak: consecutive days with at least one logged visit ---
 function calcStreak(rep){
   return UMCore.calcStreak(visits.filter(v=>v.rep===rep).map(v=>v.date), todayStr());
-}
-function renderStreak(){
-  const el = document.getElementById('streakCard');
-  if(!el) return;
-  const st = calcStreak(currentUser.name);
-  const myVisits = visits.filter(v=>v.rep===currentUser.name).length;
-  if(st>=2){
-    el.innerHTML = `<div class="streak"><div class="sf">\u{1F525}</div><div>
-      <div class="sn">${st}-day streak</div>
-      <div class="sl">${st>=5?'Outstanding consistency \u2014 keep it alive!':'Log a visit today to keep it going.'}</div>
-    </div></div>`;
-  } else if(myVisits===0){
-    el.innerHTML = `<div class="streak" style="background:linear-gradient(120deg,#C4E4CE,#9ED0AF);"><div class="sf">\u{1F331}</div><div>
-      <div class="sn" style="color:#022917;">Your first visit awaits</div>
-      <div class="sl" style="color:#0B3D22;">Log one visit to start your streak.</div>
-    </div></div>`;
-  } else { el.innerHTML=''; }
 }
 
 // --- achievements ---
@@ -1301,32 +1232,6 @@ function achievements(rep){
     A('\u{1F5BC}','Field Reporter',mine.filter(v=>v.photos&&v.photos.length).length,5,'Attach photos to 5 visits.'),
     A('\u{1F3C6}','Century',orders.length,100,'Close 100 orders.'),
   ];
-}
-function renderBadges(){
-  if(typeof _msHeld !== 'undefined' && _msHeld) return; // a home frame kept whole meanwhile: its swap draws the badges (v126 speed)
-  const list = achievements(currentUser.name);
-  const earned = list.filter(a=>a.earned);
-  const next = list.filter(a=>!a.earned).sort((a,b)=>(b.cur/b.goal)-(a.cur/a.goal));
-  const show = [...earned, ...next].slice(0,10);
-  const strip = document.getElementById('badgeStrip');
-  if(!strip) return;
-  strip.innerHTML = show.map(a=>`
-    <div class="ach ${a.earned?'earned':'locked'}" onclick="openAchievements()">
-      ${a.earned?'<div class="aglow"></div>':''}
-      <div class="ai">${a.i}</div>
-      <div class="at">${esc(a.t)}</div>
-      <div class="ap">${a.earned?'\u2713 Earned':a.cur+'/'+a.goal}</div>
-    </div>`).join('');
-  // nudge: closest unearned
-  const el = document.getElementById('nudgeCard');
-  if(!el) return;
-  const target = next[0];
-  if(target && target.goal>0){
-    const left = target.goal-target.cur;
-    el.innerHTML = `<div class="nudge">${target.i} <strong>${esc(target.t)}</strong> \u2014 ${esc(target.desc)}<div class="progline">${left} more to unlock \u00b7 ${Math.round(target.cur/target.goal*100)}% there</div></div>`;
-  } else if(earned.length===list.length){
-    el.innerHTML = `<div class="nudge">\u{1F3C6} <strong>Every achievement unlocked.</strong> That is genuinely exceptional work.</div>`;
-  } else { el.innerHTML=''; }
 }
 function openAchievements(){
   const list = achievements(currentUser.name);
@@ -1522,27 +1427,6 @@ function renderScorecards(mtd){
       <div class="kpi-grid"><div class="kpi" data-fig="sales"><div class="n">${sold != null ? money(sold) : '—'}</div><div class="l">${sold != null ? 'Sales (uploaded)' : 'Sales — waiting for the ERP file'}</div></div></div>
       ${orderFunnelHTML(null, base)}${tt.pct != null && tt.n > 1 ? teamTargetRow(tt, { label: 'Team' }) : ''}</div>`;
   })();
-}
-function renderFocusCard(){
-  const el = document.getElementById('focusCard');
-  if(!el) return;
-  const reps = currentUser.role==='supervisor' ? REPS : [currentUser.name];
-  const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-30);
-  const recentVisits = visits.filter(v=>new Date(v.date)>=cutoff);
-  const candidates = reps.map(r=>{
-    const s = computeScoreForVisits(r, recentVisits);
-    const n = buildNarrative(r, s, null);
-    return {rep:r, top: n.opportunities[0] || null};
-  }).filter(c=>c.top);
-  candidates.sort((a,b)=>(a.top.label==='Overdue follow-ups'?-1:0) - (b.top.label==='Overdue follow-ups'?-1:0));
-  const best = candidates[0];
-  if(!best){ el.innerHTML=''; return; }
-  const prefix = currentUser.role==='supervisor' && REPS.length>1 ? `${esc(best.rep)} — ` : '';
-  el.innerHTML = `<div class="focus-card">
-    <div class="focus-label">${I('target')} ${currentUser.role==='supervisor' ? 'Team focus' : 'Your focus today'}</div>
-    <div class="focus-text">${prefix}${best.top.opp}</div>
-    ${best.top.action?`<div class="focus-action">→ ${best.top.action}</div>`:''}
-  </div>`;
 }
 function renderGuidanceBlock(rep, s){
   const prev = computePrevPeriodScore(rep);

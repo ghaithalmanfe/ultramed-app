@@ -127,6 +127,7 @@ files.forEach((f, i) => f.rows.slice(0, 7).forEach((r, k) => { const x = (((i * 
     await js('closeModal(); openCoverageBoard(); setCovDays(30)'); w = await words('#modalSheet, .modal-sheet, #modalBody, .modal');
     put('sales', 'coverage', cents(near(w, 'Sales (ERP)', -1)));
     await js(`closeModal(); switchView('calendar'); calRangePreset('month')`); w = await words('#view-calendar');
+    put('visits', 'calendar line', +(/^(\d+) visits, \d+ became orders$/.exec(await text('calHead')) || [])[1]);
     put('visits', 'calendar', +near(w, 'Visits', -1)); put('conversion', 'calendar', parseInt(near(w, 'Conversion', -1)));
     await js(`switchView('clanalysis')`); w = await words('#view-clanalysis');
     if(!sup){ await js(`_kpiRep = '${who}'; openKpiScorecard()`); const kp = await words('#modalSheet, .modal-sheet, #modalBody, .modal');

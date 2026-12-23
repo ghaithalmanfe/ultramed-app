@@ -168,7 +168,7 @@ function adminTeamStatsHTML(){
     const person = staff.find(s=>s.name===r);
     html += `<div class="card" style="margin-bottom:10px; border-inline-start:4px solid ${stale?'var(--coral)':'var(--sage)'};">
       <div class="row-between" style="margin-bottom:4px;">
-        <div class="clinic-name">${esc(r)}${person&&person.role==='supervisor'?' <span class="rep-tag">supervisor</span>':''}</div>
+        <div class="clinic-name">${esc(r)}${person&&person.role==='supervisor'?` <span class="rep-tag">${trOf('supervisor')||'supervisor'}</span>`:''}</div>
         <button class="chip small" style="flex-shrink:0;" onclick="openStaffForm(${staff.indexOf(person)})">Edit</button>
       </div>
       <div class="row-between" style="margin-bottom:10px;">
@@ -528,7 +528,7 @@ function renderVisitLog(){
     html += `<div class="card" style="margin-bottom:8px; border-inline-start:4px solid ${clsColor(c?c.cls:null)};">
       <div class="row-between">
         <div style="flex:1; cursor:pointer;" onclick="${v.clinicId ? `closeModal(); openClinicDetail('${jsArg(v.clinicId)}')` : ''}">
-          <div class="clinic-name" dir="auto">${esc(c && !UMCore.isEventVisit(v) ? c.name : clinicLabel(v.clinicId, v))}${v.orderOnly?' <span class="rep-tag">order only</span>':''}${v.callOnly?` <span class="rep-tag">${CHANNEL_LABELS[v.channel]||'📞 Call'}</span>`:''}</div>
+          <div class="clinic-name" dir="auto">${esc(c && !UMCore.isEventVisit(v) ? c.name : clinicLabel(v.clinicId, v))}${v.orderOnly?` <span class="rep-tag">${trOf('order only')||'order only'}</span>`:''}${v.callOnly?` <span class="rep-tag">${trOf(CHANNEL_LABELS[v.channel]||'📞 Call')||CHANNEL_LABELS[v.channel]||'📞 Call'}</span>`:''}</div>
           <div class="clinic-sub">${v.orderTaken?'🛒 '+money(v.orderTotal):(v.callOnly?(v.contactName?'With '+esc(v.contactName)+(v.contactRole?' ('+esc(v.contactRole)+')':''):'Call logged'):'Visit only')}${currentUser.role==='supervisor'?' · '+esc(v.rep):''}${jointTag(v)}</div>
           ${contactNames(v,c)?`<div style="font-size:12px; color:var(--muted); margin-top:4px;">👥 ${esc(contactNames(v,c))}</div>`:''}
           ${v.orderTaken?orderLinkHTML(links.get(v.id)):''}
