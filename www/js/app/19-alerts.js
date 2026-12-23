@@ -335,6 +335,8 @@ const ALERT_OPEN = {
     closeModal(); switchView('reports');
     if(a.open && a.open.rep) setReportRepFilter(a.open.rep);
     const el = document.getElementById('coachCard');
+    // the target's own line is unfolded: the alert was opened to read why (v140, the coach's lines are folded)
+    if(el) el.querySelectorAll('.coach-item[data-key^="target-"]').forEach(d => { d.open = true; });
     if(el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
   },
   gallery: () => { closeModal(); openPhotoGallery(); },

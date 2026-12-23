@@ -221,7 +221,7 @@ function renderCoach(mtd){
   el.innerHTML = `<div class="coach-card"><img class="coach-robot" src="img/robot.svg" alt="" width="96" height="110"><div class="coach-list">` + insights.map(i=>{
     const st = styles[i.level] || styles.watch;
     // one line each; a tap says why and what to do (v140)
-    return `<details class="coach-item lv-${i.level || 'watch'}">
+    return `<details class="coach-item lv-${i.level || 'watch'}" data-key="${esc(i.key || '')}">
       <summary><span class="ci" aria-hidden="true">${i.icon}</span><span class="ct">${esc(i.title)}</span><span class="coach-tag" style="color:${st.ink};">${st.label}</span></summary>
       <div class="cw">${esc(i.detail)}</div>
     </details>`;
