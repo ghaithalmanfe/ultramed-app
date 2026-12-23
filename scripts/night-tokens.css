@@ -44,3 +44,8 @@
   @media (max-width:1023px){ :root[data-look="night"] nav.bottom{background:#18261F !important; backdrop-filter:none;} :root[data-look="night"] header.top{background:#0F1C17 !important; box-shadow:16px 0 0 #0F1C17, -16px 0 0 #0F1C17;} }
   :root[data-look="night"] .gate, :root[data-look="night"] #gate{background:radial-gradient(90% 46% at 78% -6%,#3A515B 0,transparent 72%),radial-gradient(90% 40% at 60% 108%,rgba(63,90,28,.55) 0,transparent 74%),#0A1410 !important;}
 :root[data-look="night"] :is(img.br-pic, .brand-body .product-item img.pthumb, .cal-pt){background:#fff;}  /* a product photo stands on white at night too */
+:root[data-look="night"] #msRingG stop{stop-color:#BDEB62;} :root[data-look="night"] .ms-ring .val{filter:drop-shadow(0 0 6px rgba(189,235,98,.3));}  /* one green: the ring is the bar's and the buttons' lime (v143) */
+:root[data-look="night"] .ms-wk svg line{stroke:rgba(255,255,255,.1);}
+/* the sales chart's key says what is drawn (v143): sales the lime bars, the target pace the pale dashed line */
+:root[data-look="night"] .ms-wk svg .bar{fill:#8FB84C;} :root[data-look="night"] .ms-wk svg .bar.cur{fill:#BDEB62;}
+:root[data-look="night"] .ms-wk svg .tl{stroke:#C9D6CF;} :root[data-look="night"] .ms-wk svg .td{fill:#1C2622; stroke:#C9D6CF;} :root[data-look="night"] #view-today .ms-keys i.t{background:#C9D6CF; border:none;}

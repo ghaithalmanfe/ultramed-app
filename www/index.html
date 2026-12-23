@@ -1301,27 +1301,26 @@
     .ms-rc > span{font-size:11px; margin-top:5px;}
     .ms-hcol.m1{grid-column:2; display:flex; flex-direction:column;}
     .ms-hcol.m1 .ms-hl{order:2; font-size:13px; font-weight:500; margin-top:3px;}
-    .ms-hcol.m1 .ms-hl.hach{display:none;}
+    .ms-hcol.m1 .ms-hl{color:rgba(255,255,255,.7);} .ms-hcol.m1 .ms-hl.hach{order:0; margin:0;}   /* every figure under its own name (v143): two amounts stood here unnamed */
     .ms-hcol.m1{grid-row:1;}
     .ms-hcol.m1 .ms-hv.hach{order:1; font-size:22px; margin-top:0;}
     .ms-hcol.m1 .ms-hv.hach small{display:none;}
-    .ms-hcol.m1 .ms-hv.htgt{order:3; font-size:13px; font-weight:500; margin-top:0;}
+    .ms-hcol.m1 .ms-hv.htgt{order:3; font-size:13px; font-weight:500; margin-top:1px; color:rgba(255,255,255,.7);} .ms-hcol.m1 .ms-hv.htgt::before{content:'/ ';}
     .ms-hcol.m1 .ms-hv.htgt small{font-size:13px; font-weight:500; margin-inline-start:3px;}
     .ms-hcol.m1 .ms-hl.htgt{display:none;}
-    .ms-hcol.m1 .ms-hbar{order:4; height:3px; margin-top:12px; max-width:100px; background:rgba(255,255,255,.18);}
+    .ms-hcol.m1 .ms-hbar{order:4; height:6px; margin-top:10px; max-width:none; background:rgba(255,255,255,.18);}
     .ms-hcol.m1 .ms-hbar b{display:none;}
     .ms-hcol.m1 .ms-hrem{order:5; margin-top:12px;}
     .ms-hcol.m1 .ms-hrem .ms-hv{font-size:20px; margin:0;}
-    .ms-hcol.m1 .ms-hrem .ms-hv small{font-size:14px;}
+    .ms-hcol.m1 .ms-hrem .ms-hv small{display:none;}
     .ms-hcol.m1 .ms-hrem .ms-hl{font-size:13px; margin-top:2px;}
     .ms-hsep, .ms-hcol.m2{display:none;}
-    .ms-hfoot{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:22px 22px 22px 26px;}
-    .ms-hfoot .ms-hd{display:flex; align-items:center; gap:9px; font-size:15px; font-weight:600; color:#fff; letter-spacing:-.01em; white-space:nowrap;}
+    .ms-hfoot{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:20px 18px;}
+    .ms-hfoot .ms-hd{display:flex; align-items:center; gap:7px; font-size:14px; font-weight:600; color:#fff; letter-spacing:-.01em; white-space:nowrap;}
     .ms-hfoot .ms-hd .ms-cal, .ms-hfoot .ms-hd .svgi{width:20px; height:20px; flex-shrink:0;}
     .ms-hfoot .ms-hd .svgi{color:var(--p-mint); stroke-width:2;}
-    .ms-hdeco{width:104px; height:111px; inset-inline-end:10px; bottom:-2px; opacity:.4; clip-path:inset(0 0 0 56%);}   /* the picture's three faded bars and arrow at the card's end, level with "Remaining", behind the figures */
-    .ms-hcol.m1{padding-inline-end:46px;}
-    .ms-hcol.m1 .ms-hrem .ms-hv{white-space:normal;}
+    .ms-hdeco{display:none;}   /* drawn bars that measure nothing took the figures' room (v143) */
+    .ms-hcol.m1{padding-inline-end:18px;}
     .ms-hnote{padding:0 22px; margin:-4px 0 16px; max-width:none;}
     .ms-kpis{gap:11px;}
     .ms-kc{padding:15px 8px 12px; min-height:133px; background:linear-gradient(180deg, #F4F6F8 0%, #EEF1F4 100%); border:1px solid rgba(255,255,255,.95); box-shadow:0 0 0 1px rgba(16,24,40,.035), 0 2px 4px rgba(16,24,40,.04), 0 8px 18px rgba(16,24,40,.07); border-radius:17px;}
@@ -1876,7 +1875,7 @@
   .kpi4 .k{display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-content:start; text-align:center; row-gap:4px; padding:16px 10px 15px; background:#fff; border:1px solid rgba(16,24,40,.05); border-radius:var(--p-radius); box-shadow:var(--p-shadow);}
   .kpi4 .k .ki{position:static; order:-2; width:44px; height:44px; border-radius:50%; background:#E6F5EF; color:#0B5A45; display:flex; align-items:center; justify-content:center; margin-bottom:4px;}
   .kpi4 .k .ki .svgi{width:23px; height:23px; stroke-width:2.2;}
-  .kpi4 .k .kl{order:-1; margin:0; font-size:13.5px; font-weight:600; line-height:1.3; color:var(--p-ink2);}
+  .kpi4 .k .kl{text-wrap:balance; order:-1; margin:0; font-size:13.5px; font-weight:600; line-height:1.3; color:var(--p-ink2);}
   .kpi4 .k .kn{font-size:23px; font-weight:700; letter-spacing:-.025em; line-height:1.2; color:var(--p-ink); overflow-wrap:anywhere;}
   @media (min-width:1024px){
     .kpi4 .k{grid-template-columns:auto minmax(0,1fr); grid-template-areas:"ic l" "ic n"; justify-items:start; align-items:center; text-align:start; column-gap:14px; row-gap:2px; padding:16px 16px;}
@@ -2417,6 +2416,11 @@
   @media (max-width:1023px){ :root[data-look="night"] nav.bottom{background:#18261F !important; backdrop-filter:none;} :root[data-look="night"] header.top{background:#0F1C17 !important; box-shadow:16px 0 0 #0F1C17, -16px 0 0 #0F1C17;} }
   :root[data-look="night"] .gate, :root[data-look="night"] #gate{background:radial-gradient(90% 46% at 78% -6%,#3A515B 0,transparent 72%),radial-gradient(90% 40% at 60% 108%,rgba(63,90,28,.55) 0,transparent 74%),#0A1410 !important;}
 :root[data-look="night"] :is(img.br-pic, .brand-body .product-item img.pthumb, .cal-pt){background:#fff;}  /* a product photo stands on white at night too */
+:root[data-look="night"] #msRingG stop{stop-color:#BDEB62;} :root[data-look="night"] .ms-ring .val{filter:drop-shadow(0 0 6px rgba(189,235,98,.3));}  /* one green: the ring is the bar's and the buttons' lime (v143) */
+:root[data-look="night"] .ms-wk svg line{stroke:rgba(255,255,255,.1);}
+/* the sales chart's key says what is drawn (v143): sales the lime bars, the target pace the pale dashed line */
+:root[data-look="night"] .ms-wk svg .bar{fill:#8FB84C;} :root[data-look="night"] .ms-wk svg .bar.cur{fill:#BDEB62;}
+:root[data-look="night"] .ms-wk svg .tl{stroke:#C9D6CF;} :root[data-look="night"] .ms-wk svg .td{fill:#1C2622; stroke:#C9D6CF;} :root[data-look="night"] #view-today .ms-keys i.t{background:#C9D6CF; border:none;}
   /* the printed report and the photo viewer stay as they are by day */
   :root[data-look="night"] #proreport{color-scheme:light;--brand-primary:#022917;--brand-primary-hover:#133727;--brand-primary-pressed:#011A0E;--brand-primary-soft:#F0F2F1;--brand-secondary:#A5CF63;--brand-secondary-soft:#EBF4DD;--brand-tertiary:#214E39;--surface-page:#F6F8F7;--surface-card:#FFFFFF;--surface-elevated:#FFFFFF;--surface-sunken:#F0F2F1;--surface-inverse:#022917;--text-primary:#022917;--text-secondary:#415F51;--text-muted:#4E695D;--text-disabled:#8D9F97;--text-on-brand:#FFFFFF;--text-on-brand-accent:#A5CF63;--text-on-inverse:#D5DED9;--text-on-inverse-muted:#8FA39A;--border-subtle:#E4E9E6;--border-default:#CBD3CE;--border-strong:#7B9086;--focus-ring:#022917;--focus-ring-on-dark:#A5CF63;--status-success:#1F7A3A;--status-success-soft:#E9F2EB;--status-warning:#8A5800;--status-warning-soft:#F6F0E6;--status-warning-fill:#A86B00;--status-danger:#C0270B;--status-danger-soft:#F9ECE9;--status-info:#1554CC;--status-info-soft:#EAF1FE;--accent-gold:#B8841A;--chart-1:#022917;--chart-2:#7B9086;--chart-3:#A5CF63;--chart-grid:#E4E9E6;--chart-label:#4E695D;--shadow-sm:0 1px 2px rgba(2,41,23,.06),0 2px 8px rgba(2,41,23,.05);--shadow-md:0 4px 16px rgba(2,41,23,.08);--shadow-lg:0 12px 40px rgba(2,41,23,.16);--ink:var(--text-primary);--ink-2:var(--text-secondary);--paper:var(--surface-sunken);--card:var(--surface-card);--green:var(--brand-primary);--green-dark:var(--brand-primary-hover);--green-deep:var(--brand-primary);--green-dim:var(--brand-secondary-soft);--green-soft:var(--brand-secondary);--teal:var(--brand-primary);--teal-dim:var(--brand-secondary-soft);--on-green:var(--text-on-brand);--gold:var(--accent-gold);--gold-ink:var(--status-warning);--coral:var(--status-danger);--coral-dim:var(--status-danger-soft);--coral-ink:var(--status-danger);--amber:var(--status-warning-fill);--amber-dim:var(--status-warning-soft);--amber-ink:var(--status-warning);--sage:var(--status-success);--sage-dim:var(--status-success-soft);--sage-ink:var(--status-success);--line:var(--border-subtle);--muted:var(--text-muted);--purple:var(--status-info);--purple-dim:var(--status-info-soft);--purple-ink:var(--status-info);--radius:var(--radius-lg);--page:var(--surface-page);--surface:var(--surface-card);--hair:var(--border-subtle);--soft:var(--border-strong);--accent:var(--brand-primary);--accent-soft:var(--brand-secondary-soft);--track:var(--surface-sunken);--rep-1:#5C8F1D;--rep-2:#D08A1E;--rep-3:#2F8F86;--rep-4:#6B7FD7;--p-ink:#0F1A2C;--p-ink2:#1D2939;--p-sub:#485470;--p-muted:#6B7585;--p-faint:#8A94A3;--p-line:#E9EDF1;--p-page:#F7F8FA;--p-g9:#013A31;--p-g8:#00352D;--p-g7:#09684C;--p-g6:#106752;--p-g5:#207860;--p-dark:#05251F;--p-mint:#6AEBA4;--p-mint2:#59E89E;--p-mint-soft:#E8F6F0;--p-up:#13BA6F;--p-down:#E5484D;--p-warn:#E8762B;--p-warn-soft:#FDEFE5;--p-yel:#F5C445;--p-edge:#EEEDA2;--p-green:#0E7A55;--p-shadow:0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.055); color:var(--text-primary);}
   :root[data-look="night"] .cal-pt{background:rgba(255,255,255,0.07)}
@@ -2816,7 +2820,7 @@
             <div class="chip-row" id="logAsChips"></div>
           </div>
           <div id="jointWrap" style="display:none;">
-            <label>Joint visit with <span class="lv-soft">(everyone who was with you — tap each one)</span></label>
+            <label>Joint visit with</label>
             <div class="chip-row" id="jointChips"></div>
           </div>
         </section>

@@ -2937,7 +2937,6 @@
     'Show on the main screen:': 'اعرض في الشاشة الرئيسية:',
     // ---- end of v131 ----
     // ---- v132: a joint visit with several colleagues, and an event over several days (the owner's request of 3 Dec) ----
-    '(everyone who was with you — tap each one)': '(كل من كان معك — اضغط على كل واحد)',
     'with': 'مع',
     'Event visit': 'زيارة إيڤنت',
     'Log an event': 'تسجيل إيڤنت',
