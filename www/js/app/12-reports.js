@@ -287,18 +287,12 @@ function renderReports(){
   document.getElementById('repVisits').textContent = fv.length;
   document.getElementById('repContacts').textContent = fv.reduce((s,v)=>s+UMCore.contactCount(v),0);
   document.getElementById('repOrders').textContent = rv.filter(v=>v.orderTaken).length;
-  // Sales are ERP invoices only (the owner's rule, 22 Dec): with no sales file for the range the box waits for one,
-  // and what the orders in the app add up to is only ever the small note under it.
-  const loggedRev = rv.reduce((s,v)=>s+(v.orderTotal||0),0);
+  // Sales are ERP invoices only (the owner's rule, 22 Dec): with no sales file for the range the box waits for one.
+  // What the orders in the app add up to is never written beside it (v137): two sales figures side by side read as a contradiction.
   const bounds = reportRangeBounds();
   const erpRev = erpRevenueForRange(bounds.from, bounds.to, reportRepFilter);
   document.getElementById('repRevenue').textContent = erpRev != null ? money(erpRev) : '—';
   document.getElementById('repRevenueLabel').textContent = erpRev != null ? 'Sales (ERP-verified)' : 'Sales — waiting for the ERP file';
-  const erpRow = document.getElementById('repErpRow');
-  if(erpRow){
-    erpRow.style.display = erpRev != null || loggedRev ? '' : 'none';
-    document.getElementById('repErpRevenue').textContent = `logged in app for the same period: ${money(loggedRev)}`;
-  }
   document.getElementById('repDiscount').textContent = money(rv.reduce((s,v)=>s+(v.orderDiscount||0),0));
   document.getElementById('repClinics').textContent = new Set(rv.map(v=>v.clinicId)).size;
   let overdueClinics = clinics.filter(c=>c.cls!=='Closed' && followStatus(c.nextFollowUp)==='overdue');

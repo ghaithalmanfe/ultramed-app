@@ -223,7 +223,7 @@
   .chip:active{transform:scale(.97);}
   .chip.on{background:var(--brand-primary); border-color:var(--brand-primary); color:var(--text-on-brand); font-weight:600;}
   .chip.small{padding:7px 12px; font-size:13px; min-width:44px; text-align:center;}
-  .chip.small::after{content:''; position:absolute; inset:-4px 0;}
+  .chip.small::after{content:''; position:absolute; inset:-5px 0;}
   .chip.withimg{display:inline-flex; align-items:center; gap:8px; padding:6px 14px 6px 6px;}
   [dir="rtl"] .chip.withimg{padding:6px 6px 6px 14px;}
   .chip.withimg img,.chip.withimg .pthumb-fb{width:30px !important; height:30px !important; border-radius:50%; font-size:12px;}
@@ -2283,10 +2283,8 @@
   .rep-figs{margin-bottom:14px;}
   .rep-figs .k{min-width:0;} .rep-figs .rep-rev{grid-column:span 2;}
   summary.guidance-head{cursor:pointer; min-height:44px; display:flex; align-items:center; gap:6px; margin:0;} summary.guidance-head::after{content:'+'; margin-inline-start:auto; font-size:18px;} details[open] > summary.guidance-head::after{content:'–';}
-  .rep-rev #repErpRow{grid-column:1 / -1; font-size:12px; color:var(--p-muted); line-height:1.4; margin-top:2px;}
   @media (min-width:1024px){
     .rep-figs{grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px;}
-    .rep-rev #repErpRow{grid-column:2;}
     #chartsWrap{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; align-items:start;}
     #chartsWrap > .chartcard{margin:0;}
     #scorecards{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; align-items:start;}
@@ -2987,7 +2985,6 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">Clinics</h2>
-        <p class="ph-sub">Every customer: the dashboard, the list and each clinic's card.</p>
       </div>
       <div class="ph-a">
         <button class="chip small" id="manageClinicsBtn" style="display:none;" onclick="openManageClinics()"><svg class="svgi" aria-hidden="true"><use href="#i-settings"/></svg> <span>Manage clinics</span></button>
@@ -3024,14 +3021,12 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">Products</h2>
-        <p class="ph-sub">The catalog by brand, with each product's specs and selling materials.</p>
       </div>
       <div class="ph-a">
         <button class="chip small" onclick="openCategoryGuides()"><svg class="svgi" aria-hidden="true"><use href="#i-book"/></svg> <span>Selling guides</span></button>
         <button class="chip small" onclick="openAddProduct()" aria-label="Add product"><svg class="svgi" aria-hidden="true"><use href="#i-plus"/></svg> <span>Add product</span></button>
       </div>
     </div>
-    <div class="nudge" data-nudge="products" style="margin-bottom:12px;">📦 Know three products cold and you can solve most conversations.</div>
     <div class="cl-filters pr-filters">
       <div class="inp-ic"><svg class="svgi" aria-hidden="true"><use href="#i-search"/></svg><input type="text" class="search-box" id="productSearch" placeholder="Search products or brand..." oninput="renderProducts()"></div>
       <div class="cl-chipline" id="productBrandChips"></div>
@@ -3044,7 +3039,6 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">Team</h2>
-        <p class="ph-sub">Messages and memories the whole team shares.</p>
       </div>
     </div>
     <div class="tabs2">
@@ -3065,7 +3059,6 @@
     </div>
 
     <div id="teamMem" style="display:none;">
-      <div class="nudge" data-nudge="team-mem" style="margin-bottom:12px;">📸 The wins, the road trips, the clinic visits — keep the story of this team somewhere real.</div>
       <button class="btn" onclick="pickMemoryPhoto()"><svg class="svgi" aria-hidden="true"><use href="#i-camera"/></svg> Add a memory</button>
       <div id="memGrid" class="mgrid" style="margin-top:14px;"></div>
     </div>
@@ -3132,10 +3125,8 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">Doctors Database</h2>
-        <p class="ph-sub">Visits, follow-up rhythm, birthdays and prescriptions of every doctor.</p>
       </div>
     </div>
-    <div class="nudge" data-nudge="doctors" style="margin-bottom:12px;">Every doctor in the market: visits, follow-up rhythm, birthdays, prescriptions, samples and gifts — tracked together with their clinic's invoices.</div>
     <div class="dash-toggle dd-tabs">
       <div class="dt on" id="ddTabDb" onclick="ddTab='db'; renderDoctorsDb();"><svg class="svgi" aria-hidden="true"><use href="#i-stethoscope"/></svg> Doctors</div>
       <div class="dt" id="ddTabRx" onclick="ddTab='rx'; renderDoctorsDb();"><svg class="svgi" aria-hidden="true"><use href="#i-pill"/></svg> Prescriptions growth</div>
@@ -3151,10 +3142,8 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">Clinic Sales Analysis</h2>
-        <p class="ph-sub">Each clinic's share of the target, what it bought and what to sell next.</p>
       </div>
     </div>
-    <div class="nudge" data-nudge="clanalysis" style="margin-bottom:12px;">Each clinic's share of the monthly target, what it bought, and what to sell next — built from the DSR targets, the ERP invoices, and the team's visit reports.</div>
     <div class="cl-filters">
       <div class="inp-ic"><svg class="svgi" aria-hidden="true"><use href="#i-search"/></svg><input type="text" id="caSearch" placeholder="Search clinics…" oninput="renderClinicAnalysis()"></div>
       <div class="cl-chipline" id="caRepChips"></div>
@@ -3166,10 +3155,8 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">Selling Playbook</h2>
-        <p class="ph-sub">What each specialty cares about, what to lead with and how to answer.</p>
       </div>
     </div>
-    <div class="nudge" data-nudge="playbook" style="margin-bottom:14px;">🧠 Walk in knowing what they care about. Preparation is the difference between a chat and an order.</div>
     <div class="tile-grid" id="playbookGrid"></div>
   </div>
 
@@ -3178,7 +3165,6 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">Report</h2>
-        <p class="ph-sub">Visits, contacts, orders and sales for any period, with the coach's reading.</p>
       </div>
       <div class="ph-a">
         <button class="chip small" onclick="openMonthReports()"><svg class="svgi" aria-hidden="true"><use href="#i-book"/></svg> Month reports</button>
@@ -3206,8 +3192,7 @@
     </div>
     <!-- the period's figures as the home screen's figure cards (each value has its id, as before) -->
     <div class="kpi4 rep-figs">
-      <div class="k rep-rev"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-chart"/></svg></div><div class="kn" id="repRevenue">0.000 KD</div><div class="kl" id="repRevenueLabel">Sales — waiting for the ERP file</div>
-        <div id="repErpRow" style="display:none;"><span id="repErpRevenue"></span></div></div>
+      <div class="k rep-rev"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-chart"/></svg></div><div class="kn" id="repRevenue">0.000 KD</div><div class="kl" id="repRevenueLabel">Sales — waiting for the ERP file</div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-calendar"/></svg></div><div class="kn" id="repVisits">0</div><div class="kl">Visits logged</div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-users"/></svg></div><div class="kn" id="repContacts">0</div><div class="kl">Contacts seen</div></div>
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-cart"/></svg></div><div class="kn" id="repOrders">0</div><div class="kl">Orders taken</div></div>
@@ -3216,7 +3201,6 @@
       <div class="k"><div class="ki"><svg class="svgi" aria-hidden="true"><use href="#i-alert"/></svg></div><div class="kn" id="repOverdue">0</div><div class="kl">Overdue follow-ups</div></div>
     </div>
     <div class="section-title" style="margin-top:0;"><span><svg class="svgi" aria-hidden="true"><use href="#i-compass"/></svg> Sales coach — read this first</span></div>
-    <div class="nudge" data-nudge="reports-coach" style="margin-bottom:10px;">The numbers below are summarized here as actions: red = do now, orange = keep an eye, green = working, do more of it.</div>
     <div id="coachCard" style="margin-bottom:16px;"></div>
     <div class="section-title">Performance evaluation</div>
     <div id="scorecards"></div>
@@ -3237,7 +3221,6 @@
     <div class="page-head">
       <div class="ph-t">
         <h2 class="ph-title">More</h2>
-        <p class="ph-sub">Everything that isn't daily work, grouped by category.</p>
       </div>
     </div>
     <div class="more-brand" role="img" aria-label="UltraMed"><span class="tb-word" data-notr>Ultra<b>Med</b></span><span class="tb-tag">Better Oral Care. Together.</span></div>

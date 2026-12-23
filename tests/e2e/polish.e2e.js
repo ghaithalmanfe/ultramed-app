@@ -355,7 +355,7 @@ function seed(opts){
       switchView('reports'); renderReports(); await new Promise(r => setTimeout(r, 80));   // (the Arabic is put in as the cards appear)
       const cards = [...document.querySelectorAll('#scorecards .score-card')], team = cards[cards.length - 1];
       const out = { home, team: t(team), line: t(team && team.querySelector('[data-pace]')),
-        bars: [...document.querySelectorAll('#scorecards .bar-row')].filter(b => /target achieved|المستهدف/.test(b.innerText)).map(b => ({ pace: b.dataset.pace || null, coral: !!b.querySelector('.bar-fill.coral') })),
+        bars: [...document.querySelectorAll('#scorecards .bar-row')].filter(b => /target achieved|التارغت/.test(b.innerText)).map(b => ({ pace: b.dataset.pace || null, coral: !!b.querySelector('.bar-fill.coral') })),
         cmp: [...document.querySelectorAll('#scorecards .score-card [data-pace]')].map(e => e.dataset.pace) };
       switchView('today'); return out; });
     const NOV26 = new Date(2026, 10, 26, 13, 30, 0).getTime();   // a Thursday: the files to Nov 26 = 20 of November's 22 working days
@@ -391,7 +391,7 @@ function seed(opts){
     // …and in Arabic: the team line has no English left
     await ph.page.evaluate(() => setUiLang('ar')); await ph.page.waitForTimeout(300); await ph.settle();
     r = await reports(ph);
-    check('P1 in Arabic: the team line «دون الوتيرة · 70% من الوتيرة المتساوية», no English left', !!r.line && /دون الوتيرة · 70% من الوتيرة المتساوية/.test(r.line) && !latin(r.line), r.line);
+    check('P1 in Arabic: the team line «متأخر عن التارغت · 70% من المعدل المطلوب», no English left', !!r.line && /متأخر عن التارغت · 70% من المعدل المطلوب/.test(r.line) && !latin(r.line), r.line);
     await ph.ctx.close();
 
     // P1b — early in the month: the team 3,600 of 12,000 KD (30 % of the target) on Nov 9 = 94 % of an even pace (3,818.180 KD): on pace, never "Behind" (the 60 % rule)

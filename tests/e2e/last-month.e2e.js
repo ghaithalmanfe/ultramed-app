@@ -169,7 +169,7 @@ const near = (a, b) => a != null && b != null && Math.abs(a - b) < 0.011;
   await act(() => msShowMonth(msPrevMonth())); await ready(); await sleep(200);
   const arView = await english('#view-today');
   check('L8b Arabic: October\'s whole screen has no English left (its chip, its cards, its words)', arView.length === 0, arView.slice(0, 20));
-  check('L8c Arabic: a month that is over says it in the team\'s words (انتهى الشهر، لم يتحقق / تحقق المستهدف)', /انتهى الشهر/.test(await txt('#msSales')) && /(تحقق|لم يتحقق) المستهدف|غير نهائي/.test(await txt('#msStatus')), [(await txt('#msSales')).slice(0, 120), await txt('#msStatus')]);
+  check('L8c Arabic: a month that is over says it in the team\'s words (انتهى الشهر، لم يتحقق / تحقق التارغت)', /انتهى الشهر/.test(await txt('#msSales')) && /(تحقق|لم يتحقق) التارغت|غير نهائي/.test(await txt('#msStatus')), [(await txt('#msSales')).slice(0, 120), await txt('#msStatus')]);
 
   // ======================= a rep's phone on 1 November =======================
   await boot(M, 'rep', 390, 844);
