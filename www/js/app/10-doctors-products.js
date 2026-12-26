@@ -538,7 +538,7 @@ function renderRxStats(body){
     <div class="section-title"><span>${I('building')} <span>By center</span></span></div>
     <div class="card" style="padding:4px 12px;">${g.byClinic.map(c => `
       <div class="rx-row" data-rx-center="${esc(c.clinicId)}" style="${rowStyle}">
-        <div style="font-size:13.5px; font-weight:700; overflow-wrap:anywhere;"><span dir="auto">${esc(c.name)}</span> <span style="color:var(--muted); font-size:11px; font-weight:400;">${c.doctors} doctor${c.doctors===1?'':'s'}</span>${sup && c.rep ? ` <span dir="auto" style="color:var(--muted); font-size:11px; font-weight:400;">· ${esc(c.rep)}</span>` : ''}</div>
+        <div style="font-size:13.5px; font-weight:700; overflow-wrap:anywhere;"><span dir="auto">${esc(c.name)}</span> <span style="color:var(--muted); font-size:11px; font-weight:400;">${c.doctors} doctor${c.doctors===1?'':'s'}</span>${sup && c.rep ? ` <span dir="auto" style="color:var(--muted); font-size:11px; font-weight:400;">· ${esc(msName(c.rep))}</span>` : ''}</div>
         ${figLine(c)}
         ${c.unnamed ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px;">incl. ${rxPadsText(c.unnamed)} left at the clinic</div>` : ''}
         ${c.unlisted ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px;">incl. ${rxPadsText(c.unlisted)} to a doctor no longer listed</div>` : ''}
@@ -1035,7 +1035,7 @@ function openDoctorProfile(clinicId, docId){
       const vv = visits.find(x => x.id === g.visitId);
       return `<div class="visit-hist ho-visit" style="border-inline-start:3px solid var(--teal); padding-inline-start:10px;">
         <strong>${fmtDate(g.date)}</strong> · ${I('pill')} ${g.items.map(r => `<span dir="auto">${esc(rxTypeNameOf(r.type, r.name))} ×${r.qty}</span>`).join(', ')}
-        <span style="color:var(--muted); font-size:11px;"> — <span dir="auto">${esc(g.rep)}${g.withReps.length ? ' 🤝 ' + esc(g.withReps.join(', ')) : ''}</span></span>
+        <span style="color:var(--muted); font-size:11px;"> — <span dir="auto">${esc(msName(g.rep))}${g.withReps.length ? ' 🤝 ' + esc(msName(g.withReps.join(', '))) : ''}</span></span>
         <div style="font-size:11px; color:var(--muted); margin-top:3px; display:flex; align-items:center; gap:8px;"><span>from the visit — edit it there</span>${vv && canEditVisit(vv) ? `<button class="chip small" aria-label="Edit visit" onclick="openEditVisit('${jsArg(g.visitId)}')">${I('pencil')}</button>` : ''}</div>
       </div>`; })() : `
       <div class="visit-hist" style="border-inline-start:3px solid ${h.kind==='prescription'?'var(--teal)':h.kind==='gift'?'var(--gold)':'var(--sage)'}; padding-inline-start:10px;">

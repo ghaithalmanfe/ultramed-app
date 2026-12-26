@@ -258,7 +258,7 @@ async function mkDevice(label, opts){
       auth[label] = null;
       await D.goto();
       await page.waitForSelector('#gateGrid .gate-tile', { timeout: 60000 });
-      await page.click(`#gateGrid .gate-tile:has-text("${who}")`);
+      await page.click(`#gateGrid .gate-tile[onclick*="${who.replace("Dr. ", "")}"]`);
       const pw = await Promise.race([page.waitForSelector('#elEmail', { timeout: 30000 }).then(() => 'email'), page.waitForSelector('#gatePassword', { timeout: 30000 }).then(() => 'pw')]);
       if(pw === 'email'){ await page.fill('#elEmail', EMAIL[who]); await page.fill('#elPwd', 'invented-password'); }
       else await page.fill('#gatePassword', 'invented-password');
@@ -647,7 +647,7 @@ const LINE_RE = /This phone's copy, saved\s+(\S.*?)\s+— updating from the clou
     const ended = await D.ev(() => ({ gate: getComputedStyle(document.getElementById('gate')).display !== 'none', app: getComputedStyle(document.getElementById('app')).display !== 'none', outbox: outboxList(),
       onPhone: (localStorage.getItem('um_mirror:tasks') || '').indexOf('task-queued-offline') >= 0, remembered: localStorage.getItem('um_lastUser'), toasts: window.__um.toasts.slice(), line: !!document.getElementById('copyLine') }));
     // she signs in again on the sign-in screen: the queue uploads
-    await D.page.click(`#gateGrid .gate-tile:has-text("${M}")`);
+    await D.page.click(`#gateGrid .gate-tile[onclick*="${M.replace("Dr. ", "")}"]`);
     await D.page.waitForSelector('#gatePassword, #elEmail', { timeout: 15000 });
     if(await D.page.$('#elEmail')){ await D.page.fill('#elEmail', EMAIL[M]); await D.page.fill('#elPwd', 'invented-password'); } else await D.page.fill('#gatePassword', 'invented-password');
     await D.page.click('#modalInner button.btn');
@@ -692,7 +692,7 @@ const LINE_RE = /This phone's copy, saved\s+(\S.*?)\s+— updating from the clou
     releaseAuth(B.label, 'ended');
     await B.page.waitForFunction(() => getComputedStyle(document.getElementById('gate')).display !== 'none', null, { timeout: 15000 }).catch(() => {});
     const fb0 = (await B.um()).frames.length;
-    await B.page.click(`#gateGrid .gate-tile:has-text("${R}")`);
+    await B.page.click(`#gateGrid .gate-tile[onclick*="${R.replace("Dr. ", "")}"]`);
     await B.page.waitForSelector('#gatePassword, #elEmail', { timeout: 15000 });
     if(await B.page.$('#elEmail')){ await B.page.fill('#elEmail', EMAIL[R]); await B.page.fill('#elPwd', 'invented-password'); } else await B.page.fill('#gatePassword', 'invented-password');
     await B.page.click('#modalInner button.btn');
@@ -708,7 +708,7 @@ const LINE_RE = /This phone's copy, saved\s+(\S.*?)\s+— updating from the clou
     await C.firstOpen(M);
     await C.ev(() => switchUser());
     const fc0 = (await C.um()).frames.length;
-    await C.page.click(`#gateGrid .gate-tile:has-text("${R}")`);
+    await C.page.click(`#gateGrid .gate-tile[onclick*="${R.replace("Dr. ", "")}"]`);
     await C.page.waitForSelector('#gatePassword, #elEmail', { timeout: 15000 });
     if(await C.page.$('#elEmail')){ await C.page.fill('#elEmail', EMAIL[R]); await C.page.fill('#elPwd', 'invented-password'); } else await C.page.fill('#gatePassword', 'invented-password');
     await C.page.click('#modalInner button.btn');

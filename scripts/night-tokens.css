@@ -49,3 +49,10 @@
 /* the sales chart's key says what is drawn (v143): sales the lime bars, the target pace the pale dashed line */
 :root[data-look="night"] .ms-wk svg .bar{fill:#8FB84C;} :root[data-look="night"] .ms-wk svg .bar.cur{fill:#BDEB62;}
 :root[data-look="night"] .ms-wk svg .tl{stroke:#C9D6CF;} :root[data-look="night"] .ms-wk svg .td{fill:#1C2622; stroke:#C9D6CF;} :root[data-look="night"] #view-today .ms-keys i.t{background:#C9D6CF; border:none;}
+/* the day-by-day chart and the report's trend (v144): sales lime, the target pale and dashed, faint lines, every word readable */
+:root[data-look="night"] .ms-dd text{fill:#CBD6CE;} :root[data-look="night"] .ms-dd :is(.now, .tipt){fill:#F6F8F2;} :root[data-look="night"] .ms-dd .fc{fill:#BDEB62;}
+:root[data-look="night"] .ms-dd .gr{stroke:rgba(255,255,255,.1);} :root[data-look="night"] .ms-dd .at{stroke:#7C8B81;} :root[data-look="night"] .ms-dd .goal{stroke:#C9D6CF;}
+:root[data-look="night"] :is(.ms-dd .ln, .tr-line path[stroke]){stroke:#BDEB62;} :root[data-look="night"] :is(.ms-dd .pt, .tr-line circle){fill:#1C2622; stroke:#BDEB62;}
+:root[data-look="night"] :is(.ms-dd, .tr-line) stop{stop-color:#BDEB62;}
+/* on the phone the next actions stand in a card at night: their rows keep clear of its edge (v144) */
+@media (max-width:1023px){ :root[data-look="night"] #view-today .ms-nexta{padding:16px 16px 8px;} }

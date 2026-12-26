@@ -52,7 +52,7 @@ function renderCalendar(){
   const label = document.getElementById('calRangeLabel');
   calHeadline();
   const lg = document.getElementById('calWho');
-  if(lg) lg.innerHTML = currentUser.role === 'supervisor' ? REPS.map(r => `<span data-notr><i style="background:${repTone(r)};"></i>${esc(r)}</span>`).join('') : '';
+  if(lg) lg.innerHTML = currentUser.role === 'supervisor' ? REPS.map(r => `<span data-notr><i style="background:${repTone(r)};"></i>${esc(msName(r))}</span>`).join('') : '';
   const DOW = uiLang === 'ar' ? ['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت']
                              : ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   if(calMode==='month'){
@@ -1809,27 +1809,27 @@ function msChartSVG(D, days, to, goal, fc){
   let grid = '';
   for(let t = 0; t <= top0 + 1e-9; t += step){
     const yy = f1(y(t)), ax = rtl ? R + 8 : L - 10;
-    grid += `<line x1="${L}" y1="${yy}" x2="${R}" y2="${yy}" stroke="${t === 0 ? '#D5DED8' : '#EDF1EE'}"/><text class="ax" x="${ax}" y="${f1(yy + 4)}" text-anchor="${rtl ? 'start' : 'end'}" font-size="11.5" fill="#7A867F" data-notr>${amt(t)}</text>`;
+    grid += `<line class="gr" x1="${L}" y1="${yy}" x2="${R}" y2="${yy}" stroke="${t === 0 ? '#D5DED8' : '#EDF1EE'}"/><text class="ax" x="${ax}" y="${f1(yy + 4)}" text-anchor="${rtl ? 'start' : 'end'}" font-size="11.5" fill="#7A867F" direction="ltr" data-notr>${amt(t)}</text>`;
   }
   // the two end labels: when they would meet, the smaller value's label goes under its own line, clear of it
   // (the label reaches 44 px in from the month's end, where its line has come down by the slope × 44)
   const near = goal && fc && Math.abs(y(goal) - y(fc)) < 18;
   const under = (yEnd, x0, y0) => yEnd + 44 * Math.max(0, (y0 - yEnd) / Math.max(1, Math.abs(endX - x0))) + 12;
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(trOf('Cumulative invoiced sales against the straight line to the target') || 'Cumulative invoiced sales against the straight line to the target')}">
+  let svg = `<svg class="ms-dd" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(trOf('Cumulative invoiced sales against the straight line to the target') || 'Cumulative invoiced sales against the straight line to the target')}">
     <defs><linearGradient id="msAreaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E7A55" stop-opacity=".26"/><stop offset="1" stop-color="#1E7A55" stop-opacity="0"/></linearGradient></defs>
     ${grid}
-    <line x1="${f1(x(last.day))}" y1="${top - 4}" x2="${f1(x(last.day))}" y2="${base}" stroke="#C9D3CD" stroke-dasharray="2 4"/>
+    <line class="at" x1="${f1(x(last.day))}" y1="${top - 4}" x2="${f1(x(last.day))}" y2="${base}" stroke="#C9D3CD" stroke-dasharray="2 4"/>
     <polygon points="${area}" fill="url(#msAreaG)"/>`;
-  if(goal) svg += `<line x1="${f1(x(1))}" y1="${base}" x2="${f1(endX)}" y2="${f1(y(goal))}" stroke="#9AA8A0" stroke-width="2" stroke-dasharray="6 6"/>` + lbl(endX + (rtl ? 24 : -24), near && goal < fc ? under(y(goal), x(1), base) : y(goal) - 8, amt(goal));
-  if(fc) svg += `<line x1="${f1(x(last.day))}" y1="${f1(y(last.v))}" x2="${f1(endX)}" y2="${f1(y(fc))}" stroke="#1E7A55" stroke-width="2.2" stroke-dasharray="3 6" stroke-linecap="round"/>` + `<circle cx="${f1(endX)}" cy="${f1(y(fc))}" r="4.5" fill="#fff" stroke="#1E7A55" stroke-width="2" stroke-dasharray="2 2"/>` + lbl(endX + (rtl ? 24 : -24), near && fc <= goal ? under(y(fc), x(last.day), y(last.v)) : y(fc) - 10, amt(fc), 'fill="#1E7A55" font-weight="600"');
+  if(goal) svg += `<line class="goal" x1="${f1(x(1))}" y1="${base}" x2="${f1(endX)}" y2="${f1(y(goal))}" stroke="#9AA8A0" stroke-width="2" stroke-dasharray="6 6"/>` + lbl(endX + (rtl ? 24 : -24), near && goal < fc ? under(y(goal), x(1), base) : y(goal) - 8, amt(goal));
+  if(fc) svg += `<line class="ln" x1="${f1(x(last.day))}" y1="${f1(y(last.v))}" x2="${f1(endX)}" y2="${f1(y(fc))}" stroke="#1E7A55" stroke-width="2.2" stroke-dasharray="3 6" stroke-linecap="round"/>` + `<circle class="pt" cx="${f1(endX)}" cy="${f1(y(fc))}" r="4.5" fill="#fff" stroke="#1E7A55" stroke-width="2" stroke-dasharray="2 2"/>` + lbl(endX + (rtl ? 24 : -24), near && fc <= goal ? under(y(fc), x(last.day), y(last.v)) : y(fc) - 10, amt(fc), 'class="fc" fill="#1E7A55" font-weight="600"');
   // the latest value, marked: the figure so far in a dark label over its point
   const lv = amt(last.v), bw = lv.length * 7.6 + 18, bx = Math.max(L + bw / 2, Math.min(R - bw / 2, x(last.day))), by = Math.max(14, y(last.v) - 26);
-  svg += `<polyline points="${line}" fill="none" stroke="#1E7A55" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${f1(x(last.day))}" cy="${f1(y(last.v))}" r="5.5" fill="#fff" stroke="#1E7A55" stroke-width="3"/>
+  svg += `<polyline class="ln" points="${line}" fill="none" stroke="#1E7A55" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle class="pt" cx="${f1(x(last.day))}" cy="${f1(y(last.v))}" r="5.5" fill="#fff" stroke="#1E7A55" stroke-width="3"/>
     <rect x="${f1(bx - bw / 2)}" y="${f1(by - 13)}" width="${f1(bw)}" height="23" rx="7" fill="#022917"/>`
-    + `<text x="${f1(bx)}" y="${f1(by + 3)}" text-anchor="middle" font-size="12.5" fill="#FFFFFF" font-weight="600" data-notr>${lv}</text>`
+    + `<text x="${f1(bx)}" y="${f1(by + 3)}" class="tipt" text-anchor="middle" font-size="12.5" fill="#FFFFFF" font-weight="600" data-notr>${lv}</text>`
     + `<text x="${f1(x(1))}" y="216" text-anchor="middle" font-size="12" fill="#5C6962">${msDate(from)}</text>`
-    + (last.day > 3 && last.day < n - 3 ? `<text x="${f1(x(last.day))}" y="216" text-anchor="middle" font-size="12" font-weight="600" fill="#17201B">${msDate(to)}</text>` : '')
+    + (last.day > 3 && last.day < n - 3 ? `<text x="${f1(x(last.day))}" y="216" text-anchor="middle" class="now" font-size="12" font-weight="600" fill="#17201B">${msDate(to)}</text>` : '')
     + `<text x="${f1(endX)}" y="216" text-anchor="middle" font-size="12" fill="#5C6962">${msDate(D.from.slice(0, 8) + String(n).padStart(2, '0'))}</text></svg>`;
   return svg;
 }

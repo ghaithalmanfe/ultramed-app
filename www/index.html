@@ -344,7 +344,7 @@
   .rank .rn{width:24px; height:24px; border-radius:var(--radius-sm); background:var(--surface-sunken); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--text-muted); flex-shrink:0;}
   .rank .rn.top{background:var(--brand-primary); color:var(--brand-secondary);}
   .rank .rinfo{flex:1; min-width:0;}
-  .rank .rname{font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .rank .rname{font-size:14px; font-weight:600; overflow-wrap:anywhere;}   /* whole, on two lines when it must: cut, two clinics read the same (v144) */
   .rank .rsub{font-size:12.5px; color:var(--text-muted); margin-top:1px;}
   .rank .rval{font-weight:600; font-size:14px; flex-shrink:0;}
   .alertrow{display:flex; gap:10px; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--border-subtle); font-size:14px; line-height:1.5;}
@@ -1077,7 +1077,6 @@
   .ms-hero > *{position:relative; z-index:1;}
   .ms-hin{display:grid; grid-template-columns:auto; align-items:center;}
   .ms-hdeco{position:absolute; z-index:-1; pointer-events:none; inset-inline-end:28px; bottom:22px; width:170px; height:170px; opacity:.68;}   /* inside .ms-hin: a line added under the figures (visits, a note) never moves it onto them */
-  [dir="rtl"] .ms-hdeco{transform:scaleX(-1);}
   .ms-hring{position:relative; flex-shrink:0;}
   .ms-ring{width:100%; height:100%; display:block;}
   [dir="rtl"] .ms-ring{transform:scaleX(-1);}
@@ -1136,7 +1135,6 @@
   .ms-kc{--spw:104px;}
   .ms-kc.fc{--spw:76px;}
   .ms-spark{display:none; position:absolute; inset-inline-end:14px; bottom:14px; width:var(--spw); height:40px; overflow:visible;}
-  [dir="rtl"] .ms-spark{transform:scaleX(-1);}
   .ms-kc.fc .ms-kv::after{content:none;}
   @media (hover:hover){ .ms-kc:hover{box-shadow:0 2px 4px rgba(16,24,40,.05), 0 10px 26px rgba(16,24,40,.09);} }
 
@@ -1144,7 +1142,7 @@
   .ms-chart > .ms-ct{flex-wrap:wrap; row-gap:6px; margin-bottom:6px;}
   .ms-keys{display:flex; flex-wrap:wrap; align-items:center; gap:4px 22px; font-size:15px; color:#3A4558; font-weight:500; letter-spacing:0;}
   .ms-keys i{display:inline-block; width:11px; height:11px; border-radius:50%; background:var(--p-g5); vertical-align:middle; margin-inline-end:12px; margin-top:-2px; border:none;}
-  .ms-keys i.t{background:#CBD5DC;}
+  .ms-keys i.t{background:#CBD5DC;} .ms-keys i.f{background:none; border:2px dotted var(--p-g5);}   /* the forecast: a dotted ring, as its dotted line */
   .ms-wk svg{display:block; width:100%; height:auto; overflow:visible;}
   .ms-wk .ax{font-size:15px; font-weight:500; fill:#1F2A3C;}
   .ms-wk .xl{font-size:15px; font-weight:500; fill:#1F2A3C;}
@@ -2221,9 +2219,9 @@
   summary.guidance-head{cursor:pointer; min-height:44px; display:flex; align-items:center; gap:6px; margin:0;} summary.guidance-head::after{content:'+'; margin-inline-start:auto; font-size:18px;} details[open] > summary.guidance-head::after{content:'–';}
   @media (min-width:1024px){
     .rep-figs{grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px;}
-    #chartsWrap{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; align-items:start;}
+    #chartsWrap{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; margin-top:14px;}
     #chartsWrap > .chartcard{margin:0;}
-    #scorecards{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; align-items:start;}
+    #scorecards{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px;}
     #scorecards > .score-card{margin:0;}
   }
   #chartsWrap{margin-bottom:12px;}
@@ -2421,6 +2419,13 @@
 /* the sales chart's key says what is drawn (v143): sales the lime bars, the target pace the pale dashed line */
 :root[data-look="night"] .ms-wk svg .bar{fill:#8FB84C;} :root[data-look="night"] .ms-wk svg .bar.cur{fill:#BDEB62;}
 :root[data-look="night"] .ms-wk svg .tl{stroke:#C9D6CF;} :root[data-look="night"] .ms-wk svg .td{fill:#1C2622; stroke:#C9D6CF;} :root[data-look="night"] #view-today .ms-keys i.t{background:#C9D6CF; border:none;}
+/* the day-by-day chart and the report's trend (v144): sales lime, the target pale and dashed, faint lines, every word readable */
+:root[data-look="night"] .ms-dd text{fill:#CBD6CE;} :root[data-look="night"] .ms-dd :is(.now, .tipt){fill:#F6F8F2;} :root[data-look="night"] .ms-dd .fc{fill:#BDEB62;}
+:root[data-look="night"] .ms-dd .gr{stroke:rgba(255,255,255,.1);} :root[data-look="night"] .ms-dd .at{stroke:#7C8B81;} :root[data-look="night"] .ms-dd .goal{stroke:#C9D6CF;}
+:root[data-look="night"] :is(.ms-dd .ln, .tr-line path[stroke]){stroke:#BDEB62;} :root[data-look="night"] :is(.ms-dd .pt, .tr-line circle){fill:#1C2622; stroke:#BDEB62;}
+:root[data-look="night"] :is(.ms-dd, .tr-line) stop{stop-color:#BDEB62;}
+/* on the phone the next actions stand in a card at night: their rows keep clear of its edge (v144) */
+@media (max-width:1023px){ :root[data-look="night"] #view-today .ms-nexta{padding:16px 16px 8px;} }
   /* the printed report and the photo viewer stay as they are by day */
   :root[data-look="night"] #proreport{color-scheme:light;--brand-primary:#022917;--brand-primary-hover:#133727;--brand-primary-pressed:#011A0E;--brand-primary-soft:#F0F2F1;--brand-secondary:#A5CF63;--brand-secondary-soft:#EBF4DD;--brand-tertiary:#214E39;--surface-page:#F6F8F7;--surface-card:#FFFFFF;--surface-elevated:#FFFFFF;--surface-sunken:#F0F2F1;--surface-inverse:#022917;--text-primary:#022917;--text-secondary:#415F51;--text-muted:#4E695D;--text-disabled:#8D9F97;--text-on-brand:#FFFFFF;--text-on-brand-accent:#A5CF63;--text-on-inverse:#D5DED9;--text-on-inverse-muted:#8FA39A;--border-subtle:#E4E9E6;--border-default:#CBD3CE;--border-strong:#7B9086;--focus-ring:#022917;--focus-ring-on-dark:#A5CF63;--status-success:#1F7A3A;--status-success-soft:#E9F2EB;--status-warning:#8A5800;--status-warning-soft:#F6F0E6;--status-warning-fill:#A86B00;--status-danger:#C0270B;--status-danger-soft:#F9ECE9;--status-info:#1554CC;--status-info-soft:#EAF1FE;--accent-gold:#B8841A;--chart-1:#022917;--chart-2:#7B9086;--chart-3:#A5CF63;--chart-grid:#E4E9E6;--chart-label:#4E695D;--shadow-sm:0 1px 2px rgba(2,41,23,.06),0 2px 8px rgba(2,41,23,.05);--shadow-md:0 4px 16px rgba(2,41,23,.08);--shadow-lg:0 12px 40px rgba(2,41,23,.16);--ink:var(--text-primary);--ink-2:var(--text-secondary);--paper:var(--surface-sunken);--card:var(--surface-card);--green:var(--brand-primary);--green-dark:var(--brand-primary-hover);--green-deep:var(--brand-primary);--green-dim:var(--brand-secondary-soft);--green-soft:var(--brand-secondary);--teal:var(--brand-primary);--teal-dim:var(--brand-secondary-soft);--on-green:var(--text-on-brand);--gold:var(--accent-gold);--gold-ink:var(--status-warning);--coral:var(--status-danger);--coral-dim:var(--status-danger-soft);--coral-ink:var(--status-danger);--amber:var(--status-warning-fill);--amber-dim:var(--status-warning-soft);--amber-ink:var(--status-warning);--sage:var(--status-success);--sage-dim:var(--status-success-soft);--sage-ink:var(--status-success);--line:var(--border-subtle);--muted:var(--text-muted);--purple:var(--status-info);--purple-dim:var(--status-info-soft);--purple-ink:var(--status-info);--radius:var(--radius-lg);--page:var(--surface-page);--surface:var(--surface-card);--hair:var(--border-subtle);--soft:var(--border-strong);--accent:var(--brand-primary);--accent-soft:var(--brand-secondary-soft);--track:var(--surface-sunken);--rep-1:#5C8F1D;--rep-2:#D08A1E;--rep-3:#2F8F86;--rep-4:#6B7FD7;--p-ink:#0F1A2C;--p-ink2:#1D2939;--p-sub:#485470;--p-muted:#6B7585;--p-faint:#8A94A3;--p-line:#E9EDF1;--p-page:#F7F8FA;--p-g9:#013A31;--p-g8:#00352D;--p-g7:#09684C;--p-g6:#106752;--p-g5:#207860;--p-dark:#05251F;--p-mint:#6AEBA4;--p-mint2:#59E89E;--p-mint-soft:#E8F6F0;--p-up:#13BA6F;--p-down:#E5484D;--p-warn:#E8762B;--p-warn-soft:#FDEFE5;--p-yel:#F5C445;--p-edge:#EEEDA2;--p-green:#0E7A55;--p-shadow:0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.055); color:var(--text-primary);}
   :root[data-look="night"] .cal-pt{background:rgba(255,255,255,0.07)}

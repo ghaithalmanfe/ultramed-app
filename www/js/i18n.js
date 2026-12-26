@@ -3666,15 +3666,35 @@
     return null;
   }
 
+  // The team's names on an Arabic screen are Arabic everywhere (v144: «مريم» on the home, "Mariam" on the reports): a name
+  // alone, a name between two dots or before a dash, and the names inside a sentence this file wrote. A clinic's or a
+  // doctor's longer name that holds one ("Mariam Sample Clinic") is data and stays as it is (wdArNames, 01-config.js).
+  function nameAr(s) {
+    if (typeof wdArNames !== 'function' || !/[A-Za-z]/.test(s)) return s;
+    return s.split(' · ').map(function (seg) {
+      var m = seg.match(/^(\s*)([^—:]+?)(\s*(?:[—:].*)?)$/), n = m && wdArNames(m[2]);
+      return m && n !== m[2] && !/[A-Za-z]/.test(n) ? m[1] + n + m[3] : seg;
+    }).join(' · ');
+  }
   // Returns the Arabic string, or null when this text is not ours to translate.
   function tr(text) {
+    var hit = trWords(text);
+    if (text == null) return null;
+    var t = String(text).trim();
+    // a sentence of the dictionary keeps the names as written in it («Mariam + Ghaith»: how the file's column must be typed)
+    var own = Object.prototype.hasOwnProperty, fixed = own.call(AR, t) || own.call(AR, t.replace(/\s+/g, ' '));
+    if (hit != null) return fixed || typeof wdArNames !== 'function' ? hit : wdArNames(hit);
+    var n = nameAr(t);
+    return n !== t ? n : null;
+  }
+  function trWords(text) {
     if (text == null) return null;
     var t = String(text).trim();
     if (!t) return null;
     var hit = lookup(t);
     if (hit != null) return hit;
     // "· 29% achieved this month": a piece that starts with the dot — the words after it are translated by themselves
-    if (/^· ./.test(t)) { var tail = tr(t.slice(2)); if (tail != null) return '· ' + tail; }
+    if (/^· ./.test(t)) { var tail = trWords(t.slice(2)); if (tail != null) return '· ' + tail; }
     var lead = t.match(LEAD);
     if (lead) {
       var rest = lookup(lead[2]);
