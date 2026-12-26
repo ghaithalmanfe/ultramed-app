@@ -40,7 +40,7 @@ function prepLogView(qClinicId){
   const wrap = document.getElementById('logAsWrap');
   if(currentUser.role==='supervisor'){
     wrap.style.display = 'block';
-    document.getElementById('logAsChips').innerHTML = asOpts.map(r=>`<div class="chip ${logAsRep===r?'on':''}" onclick="setLogAsRep('${jsArg(r)}')">${esc(r)}</div>`).join('');
+    document.getElementById('logAsChips').innerHTML = asOpts.map(r=>`<div data-rep="${esc(r)}" class="chip ${logAsRep===r?'on':''}" onclick="setLogAsRep('${jsArg(r)}')">${esc(r)}</div>`).join('');
   } else {
     wrap.style.display = 'none';
   }
@@ -82,7 +82,7 @@ function setLogAsRep(r){
   logAsRep = r;
   jointReps = jointReps.filter(x => x !== r);   // the one logging is not her own colleague
   renderClinicSelect();
-  document.getElementById('logAsChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on', c.textContent===r));
+  document.getElementById('logAsChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on', c.dataset.rep===r));
   renderJointChips();
   lvPaint();
 }

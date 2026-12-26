@@ -48,11 +48,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
     await sleep(300);
     await page.evaluate(async ({ who, role }) => { await selectUser(who, role); }, { who, role }); await sleep(1500);
-    const left = new Map(); let opened = 0;
+    const left = new Map(), latinNames = new Set(); let opened = 0;
     for(const s of STEPS.filter(x => !x.gate && !/pro-report|lightbox|product-detail|^chat|^memories/.test(x.name))){
       const js = (s.pre || '') + ";document.querySelectorAll('.lightbox').forEach(l => l.classList.remove('show')); try{ hideProReport(); }catch(e){} try{ closeModal(); }catch(e){};" + (s.js || `switchView('${s.view}')`);
       await page.evaluate(async c => { try{ const r = (0, eval)(c); if(r && r.then) await r; }catch(e){} }, js); await sleep(Math.max(350, s.wait || 0));
       opened++;
+      (await page.evaluate(() => {   // a team name alone or beside Arabic words (v144); inside a longer Latin name it is data
+        const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while(w.nextNode()){ const e = w.currentNode.parentElement; if(!e || /^(SCRIPT|STYLE|TEXTAREA)$/.test(e.tagName) || !e.getClientRects().length) continue;
+          const t = w.currentNode.data.replace(/\s+/g, ' ').replace(/«[^»]*»/g, '«»').trim();   // «…»: words to type in a file, as they are typed
+          if(/(^|[^A-Za-z.' ] ?)(Mariam|Renova|Dr\. Ghaith)(?! ?[A-Za-z])/.test(t)) out.push(t.slice(0, 90)); }
+        return out;
+      })).forEach(t => latinNames.add(s.name + ': ' + t));
       (await page.evaluate(() => {
         const names = []; const add = x => { if(x && String(x).length > 1) names.push(String(x)); };
         clinics.forEach(c => { add(c.name); add(c.name.slice(0, 9)); add(c.contact); add(c.area); add(c.notes); (c.doctors || []).forEach(d => { add(d.name); add(d.notes); }); });
@@ -73,6 +80,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       })).forEach(t => { if(!left.has(t)) left.set(t, s.name); });
     }
     check(`${opened} screens opened in Arabic by the ${role}: no English sentence or label left on any of them`, opened > 50 && left.size === 0, [...left].map(([t, n]) => n + ': ' + t));
+    check(`the team's names are Arabic on every screen of the ${role}`, latinNames.size === 0, [...latinNames]);
     // the tags inside a clinic's name line, which the translator leaves alone
     const tags = await page.evaluate(() => { closeModal(); visits.push({ id: 'zz1', ts: Date.now(), date: todayStr(), rep: 'Mariam', clinicId: clinics[0].id, orderOnly: true, orderTaken: true, orderTotal: 5, products: [], contacts: [] }); openVisitLog(); return [...document.querySelectorAll('.clinic-name .rep-tag')].map(x => x.textContent); });
     check('the visit log: a phone order\'s tag is in Arabic too', tags.length > 0 && tags.every(t => !/[A-Za-z]{3}/.test(t)), [...new Set(tags)]);

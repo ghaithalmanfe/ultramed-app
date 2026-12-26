@@ -1331,7 +1331,7 @@ function elNoneText(people){
   if(!list.length) return EL_TXT.noneNow;
   return list.some(p => p.rep) ? EL_TXT.none : EL_TXT.noneOut;
 }
-function elWho(rep){ return rep ? `<b dir="auto" style="overflow-wrap:anywhere;">${esc(rep)}</b>` : `<b><span>outside the team</span></b>`; }
+function elWho(rep){ return rep ? `<b dir="auto" style="overflow-wrap:anywhere;">${esc(msName(rep))}</b>` : `<b><span>outside the team</span></b>`; }
 function erpLinkPeople(people){
   const list = (people || []).filter(p => Math.abs(p.net) >= 0.0005);
   return list.length ? list.map(p => `${elWho(p.rep)} <span dir="ltr" style="color:var(--muted);">${money(p.net)}</span>`).join(' · ') : '—';
@@ -1524,7 +1524,7 @@ const elNoLinesText = () => elRowsMissing() ? 'No invoice in the files loaded on
 function elTargetCard(c, acc){
   if(!c) return '';
   const here = !!(acc && acc.clinicId === c.id && acc.status !== 'gone');
-  const rep = c.rep ? `<span dir="auto">${esc(c.rep)}</span>` : `<span style="color:var(--coral-ink); font-weight:700;">unassigned</span>`;
+  const rep = c.rep ? `<span dir="auto">${esc(msName(c.rep))}</span>` : `<span style="color:var(--coral-ink); font-weight:700;">unassigned</span>`;
   return `<div class="card${here ? '' : ' clickable'}" ${here ? `data-current="${esc(c.id)}"` : `data-target="${esc(c.id)}" onclick="elChoose(this.dataset.target)"`}
       style="padding:10px 12px; margin-bottom:6px; ${here ? 'border-inline-start:4px solid var(--gold);' : ''}">
     <div class="row-between" style="gap:8px; align-items:flex-start;"><div style="flex:1; min-width:0;">
@@ -1653,7 +1653,7 @@ function defaultBranch(){
 function elNewBranchFields(nb){
   if(clinics.some(c => c.id === nb.id)){
     const c = erpLinkClinic(nb.id);
-    return `<div class="card" id="elNewSaved" style="padding:10px 12px;"><div style="font-size:13px; line-height:1.6;"><span>New branch</span>: <b dir="auto" style="overflow-wrap:anywhere;">${esc(c.name)}</b> · <span dir="auto">${esc(c.rep || '—')}</span> · <span>Class</span> ${esc(c.cls || '—')}</div>
+    return `<div class="card" id="elNewSaved" style="padding:10px 12px;"><div style="font-size:13px; line-height:1.6;"><span>New branch</span>: <b dir="auto" style="overflow-wrap:anywhere;">${esc(c.name)}</b> · <span dir="auto">${esc(msName(c.rep || '—'))}</span> · <span>Class</span> ${esc(c.cls || '—')}</div>
       <div class="clinic-sub"><span>${_el.clinicSaved ? 'The new branch is saved — now save the link.' : 'Saved on this device only — it uploads when the connection is back.'}</span></div></div>`;
   }
   return `<div class="card" id="elNewFields" style="padding:12px 14px;">

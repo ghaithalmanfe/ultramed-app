@@ -126,7 +126,7 @@ function renderGate(){
   const sups = staff.filter(s=>s.role!=='rep');
   const tile = (s, wide) => `
     <div class="gate-tile${wide?' wide':''}" onclick="gateTap('${jsArg(s.name)}')">
-      <div class="gate-av" style="background:${esc((s.av==='linear-gradient(140deg,#0B3D22,#01150C)'?AVATARS[0]:s.av)||AVATARS[0])};">${esc(initials(s.name))}</div>
+      <div class="gate-av" style="background:${esc((s.av==='linear-gradient(140deg,#0B3D22,#01150C)'?AVATARS[0]:s.av)||AVATARS[0])};">${esc(initials(typeof msName === 'function' ? msName(s.name) : s.name))}</div>
       <div>
         <div class="gate-name">${esc(s.name)}</div>
         <div class="gate-role">${s.role==='rep'?I('tooth')+' Sales Rep':I('star')+' Supervisor'}</div>

@@ -2120,7 +2120,7 @@ function renderDeviceCopy(){
   const box = id => `<input type="checkbox" data-devcopy="${esc(id)}" ${_devCopy.picked.has(id) ? 'checked' : ''} onchange="devCopyToggle(this.dataset.devcopy, this.checked)">`;
   const why = m => m.deleted === 'bin' ? ' · <span>deleted in the app (recycle bin)</span>' : m.deleted === 'log' ? ' · <span>deleted in the app</span>' : '';
   const missing = d.missing.map(m => `<label style="display:flex; gap:10px; align-items:flex-start; padding:8px 2px; border-bottom:1px solid var(--line); font-size:13px;">${box(m.id)}
-      <span><b dir="auto">${esc(m.clinic.name || m.id)}</b><br><span style="color:var(--muted); font-size:12px;"><span dir="auto">${esc(m.clinic.rep || '—')}</span>${why(m)}</span></span></label>`).join('');
+      <span><b dir="auto">${esc(m.clinic.name || m.id)}</b><br><span style="color:var(--muted); font-size:12px;"><span dir="auto">${esc(msName(m.clinic.rep || '—'))}</span>${why(m)}</span></span></label>`).join('');
   const changed = d.changed.map(ch => `<label style="display:flex; gap:10px; align-items:flex-start; padding:8px 2px; border-bottom:1px solid var(--line); font-size:13px;">${box(ch.id)}
       <span><b dir="auto">${esc(ch.name)}</b>${ch.fields.map(f => `<br><span style="font-size:12px;"><span>${esc(DEV_FIELD[f.field] || f.field)}</span>: <span dir="auto" data-notr>${esc(devCopyVal(f.now))}</span> → <span dir="auto" data-notr>${esc(devCopyVal(f.copy))}</span></span>`).join('')}${ch.doctors.length ? `<br><span style="font-size:12px;"><span>Doctors only on this phone's copy:</span> <span dir="auto" data-notr>${ch.doctors.map(x => esc(x.name)).join(', ')}</span></span>` : ''}</span></label>`).join('');
   body.innerHTML = `
